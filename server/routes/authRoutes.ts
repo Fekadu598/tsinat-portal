@@ -1,0 +1,726 @@
+import { Router } from 'express';
+import { HIBRET_FAMILIES_META, HIBRET_SECTORS_META } from '../../src/data/hibretSeedData.ts';
+import type { AuthenticatedRequest } from '../middleware.ts';
+import { requireAuth } from '../middleware.ts';
+import {
+  createSessionToken,
+  hashPassword,
+  isSupervisorRole,
+  sanitizeAccount,
+  verifyPassword,
+} from '../security.ts';
+import { loadDatabase, mutateDatabase } from '../store.ts';
+import type {
+  CoordinatorSectorId,
+  FamilyId,
+  HibretRole,
+  NewsCommitteeId,
+  PublicAccountSummary,
+  ServerAccountRecord,
+} from '../types.ts';
+
+export const authRoutes = Router();
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// Public directory for the Login selector (returns zero passwords/hashes/phones)
+// Only the one shared login account for each role group is exposed:
+// ሰብሳቢ, ምክትል ሰብሳቢ, the three sectors, and the four families.
+authRoutes.get('/directory', (_req, res) => {
+  const db = loadDatabase();
+  const chair = db.accounts.find((a) => a.id === 'acc-chair');
+
+  const sectorAccountSuffix: Record<CoordinatorSectorId, string> = {
+    politics: 'pol',
+    organization: 'org',
+    finance: 'fin',
+  };
+
+  const selected: ServerAccountRecord[] = [];
+  const pickShared = (
+    matches: (account: ServerAccountRecord) => boolean,
+    preferredId: string
+  ) => {
+    const candidates = db.accounts.filter(matches);
+    if (candidates.length === 0) return;
+    const chosen =
+      candidates.find((a) => a.id === preferredId && Boolean(a.passwordHash)) ??
+      candidates.find((a) => Boolean(a.passwordHash)) ??
+      candidates.find((a) => a.id === preferredId) ??
+      candidates[0];
+    if (!selected.some((a) => a.id === chosen.id)) selected.push(chosen);
+  };
+
+  pickShared((a) => a.role === 'CHAIRPERSON', 'acc-chair');
+  pickShared((a) => a.role === 'VICE_CHAIRPERSON', 'acc-vchair');
+
+  for (const sector of HIBRET_SECTORS_META) {
+    pickShared(
+      (a) => a.role === 'COORDINATOR' && a.sectorId === sector.id,
+      `acc-coord-${sectorAccountSuffix[sector.id]}`
+    );
+  }
+
+  for (const family of HIBRET_FAMILIES_META) {
+    pickShared(
+      (a) => a.role === 'FAMILY_CHAIR' && a.familyId === family.id,
+      `acc-fam-${family.id}`
+    );
+  }
+
+  const accounts: PublicAccountSummary[] = selected.map((a) => ({
+    id: a.id,
+    fullNameAm: a.fullNameAm,
+    role: a.role,
+    sectorId: a.sectorId,
+    committeeId: a.committeeId,
+    familyId: a.familyId,
+    hasHibretOversight: a.hasHibretOversight,
+    hasPassword: Boolean(a.passwordHash),
+    occupationAm: a.occupationAm,
+  }));
+
+  res.json({
+    hasChairpersonPassword: Boolean(chair?.passwordHash),
+    hasDocsVaultPassword: Boolean(db.docsVaultPasswordHash),
+    accounts,
+  });
+});
+
+function isPasswordTaken(
+  db: ReturnType<typeof loadDatabase>,
+  password: string,
+  excludeAccountId?: string
+): boolean {
+  return db.accounts.some(
+    (a) =>
+      a.id !== excludeAccountId &&
+      Boolean(a.passwordHash) &&
+      verifyPassword(password, a.passwordHash)
+  );
+}
+
+// One-time first-run Chairperson password claim when CHAIRPERSON_PASSCODE is unset
+authRoutes.post('/bootstrap-chair', async (req, res) => {
+  if (process.env.CHAIRPERSON_PASSCODE?.trim()) {
+    res.status(409).json({
+      error: 'የዋና ሰብሳቢ የይለፍ ቃል በአገልጋዩ ቅንብር አስቀድሞ ተዘጋጅቷል።',
+    });
+    return;
+  }
+
+  const password =
+    typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+  if (password.length < 4) {
+    res.status(400).json({
+      error: 'የይለፍ ቃሉ ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+    });
+    return;
+  }
+
+  try {
+    const result = await mutateDatabase((db) => {
+      const chair = db.accounts.find((a) => a.id === 'acc-chair');
+      if (!chair) {
+        return { ok: false as const, status: 404, error: 'የዋና ሰብሳቢ መለያ አልተገኘም።' };
+      }
+      if (chair.passwordHash) {
+        return {
+          ok: false as const,
+          status: 409,
+          error: 'የዋና ሰብሳቢ የይለፍ ቃል አስቀድሞ ተዘጋጅቷል፤ በመግቢያ በኩል ይግቡ።',
+        };
+      }
+      if (isPasswordTaken(db, password, chair.id)) {
+        return {
+          ok: false as const,
+          status: 409,
+          error: 'ይህ የመግቢያ ኮድ አስቀድሞ በሌላ መለያ ተይዟል፤ እባክዎ የተለየ ኮድ ይጠቀሙ።',
+        };
+      }
+      chair.passwordHash = hashPassword(password);
+      return {
+        ok: true as const,
+        account: sanitizeAccount(chair),
+        token: createSessionToken(chair.id),
+      };
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    res.json({ token: result.token, account: result.account });
+  } catch {
+    res.status(500).json({ error: 'የዋና ሰብሳቢ መለያን ማስጀመር አልተቻለም።' });
+  }
+});
+
+// Strict Login Gateway: verifies BOTH individual password AND strict role/sector/committee/family match
+authRoutes.post('/login', (req, res) => {
+  const body = (req.body ?? {}) as {
+    accountId?: unknown;
+    password?: unknown;
+    expectedRole?: unknown;
+    expectedSectorId?: unknown;
+    expectedCommitteeId?: unknown;
+    expectedFamilyId?: unknown;
+  };
+
+  const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
+  const password = typeof body.password === 'string' ? body.password.trim() : '';
+
+  if (!accountId || !password) {
+    res.status(400).json({
+      error: 'እባክዎ መለያዎን ይምረጡ እና የግል የይለፍ ቃልዎን ያስገቡ።',
+    });
+    return;
+  }
+
+  const db = loadDatabase();
+  const target = db.accounts.find((a) => a.id === accountId);
+  if (!target) {
+    res.status(401).json({
+      error: 'የተመረጠው መለያ አልተገኘም።',
+    });
+    return;
+  }
+
+  // Strict Role / Sector / Committee / Family matching (mandatory on login)
+  if (typeof body.expectedRole !== 'string' || !body.expectedRole.trim()) {
+    res.status(400).json({
+      error: 'እባክዎ የሚገቡበትን የኃላፊነት ክፍል ይምረጡ።',
+    });
+    return;
+  }
+
+  if (body.expectedRole === 'LEADERSHIP') {
+    if (
+      target.role !== 'CHAIRPERSON' &&
+      target.role !== 'VICE_CHAIRPERSON'
+    ) {
+      res.status(403).json({
+        error: 'የመረጡት መለያ ከሕብረቱ ዋና ወይም ምክትል ሰብሳቢ ኃላፊነት ጋር አይዛመድም።',
+      });
+      return;
+    }
+  } else if (target.role !== body.expectedRole) {
+    res.status(403).json({
+      error: 'የመረጡት መለያ ከተመረጠው የኃላፊነት ክፍል ጋር አይዛመድም።',
+    });
+    return;
+  }
+
+  // A sector or family login must name its own sector/family, so the shared
+  // code can never be re-used to open a different sector or family.
+  if (
+    target.role === 'COORDINATOR' &&
+    (typeof body.expectedSectorId !== 'string' || !body.expectedSectorId)
+  ) {
+    res.status(400).json({
+      error: 'እባክዎ የሚገቡበትን ዘርፍ ይምረጡ።',
+    });
+    return;
+  }
+
+  if (
+    target.role === 'FAMILY_CHAIR' &&
+    (body.expectedFamilyId === undefined ||
+      body.expectedFamilyId === null ||
+      body.expectedFamilyId === '')
+  ) {
+    res.status(400).json({
+      error: 'እባክዎ የሚገቡበትን ቤተሰብ ይምረጡ።',
+    });
+    return;
+  }
+
+  if (
+    typeof body.expectedSectorId === 'string' &&
+    body.expectedSectorId &&
+    target.sectorId !== body.expectedSectorId
+  ) {
+    res.status(403).json({
+      error: 'የመረጡት መለያ ከተመረጠው ዘርፍ ጋር አይዛመድም።',
+    });
+    return;
+  }
+
+  if (
+    typeof body.expectedCommitteeId === 'string' &&
+    body.expectedCommitteeId &&
+    target.committeeId !== body.expectedCommitteeId
+  ) {
+    res.status(403).json({
+      error: 'የመረጡት መለያ ከተመረጠው የዜና ኮሚቴ ጋር አይዛመድም።',
+    });
+    return;
+  }
+
+  if (
+    body.expectedFamilyId !== undefined &&
+    body.expectedFamilyId !== null &&
+    body.expectedFamilyId !== ''
+  ) {
+    const famId = Number(body.expectedFamilyId);
+    if (target.familyId !== famId) {
+      res.status(403).json({
+        error: 'የመረጡት መለያ ከተመረጠው ቤተሰብ ጋር አይዛመድም።',
+      });
+      return;
+    }
+  }
+
+  const matchesAnotherAccount = isPasswordTaken(db, password, target.id);
+
+  if (!target.passwordHash) {
+    if (matchesAnotherAccount) {
+      res.status(403).json({
+        error: 'ያስገቡት የመግቢያ ኮድ ለተመረጠው ኃላፊነት፣ ዘርፍ ወይም ቤተሰብ አይደለም፤ እባክዎ የራስዎን ትክክለኛ ኮድ ያስገቡ።',
+      });
+      return;
+    }
+    res.status(401).json({
+      error:
+        target.id === 'acc-chair'
+          ? 'ለዋና ሰብሳቢ የመጀመሪያ የይለፍ ቃል አልተዘጋጀም፤ እባክዎ የመጀመሪያ ጊዜ መግቢያ ቅጹን ይሙሉ።'
+          : 'ለዚህ መለያ የግል የይለፍ ቃል ገና አልተመደበም። እባክዎ በሕብረቱ ዋና ወይም ምክትል ሰብሳቢ በኩል የይለፍ ቃል ያስመድቡ።',
+    });
+    return;
+  }
+
+  if (!verifyPassword(password, target.passwordHash)) {
+    if (matchesAnotherAccount) {
+      res.status(403).json({
+        error: 'ያስገቡት የመግቢያ ኮድ ለተመረጠው ኃላፊነት፣ ዘርፍ ወይም ቤተሰብ አይደለም፤ የሌላ ክፍል ኮድ ስለሆነ መግባት አይችሉም።',
+      });
+      return;
+    }
+    res.status(401).json({
+      error: 'ያስገቡት የግል የይለፍ ቃል ትክክል አይደለም።',
+    });
+    return;
+  }
+
+  const token = createSessionToken(target.id);
+  res.json({
+    token,
+    account: sanitizeAccount(target),
+  });
+});
+
+// Self-registration for individual union members (scoped strictly to MEMBER role & selected family)
+authRoutes.post('/register-member', async (req, res) => {
+  const body = (req.body ?? {}) as {
+    fullNameAm?: unknown;
+    familyId?: unknown;
+    memberId?: unknown;
+    phone?: unknown;
+    password?: unknown;
+  };
+
+  const fullNameAm =
+    typeof body.fullNameAm === 'string' ? body.fullNameAm.trim() : '';
+  const password =
+    typeof body.password === 'string' ? body.password.trim() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  const familyId = Number(body.familyId) as FamilyId;
+  const memberId =
+    typeof body.memberId === 'string' ? body.memberId.trim() : undefined;
+
+  if (!fullNameAm) {
+    res.status(400).json({ error: 'እባክዎ ሙሉ ስምዎን ያስገቡ።' });
+    return;
+  }
+  if (![1, 2, 3, 4].includes(familyId)) {
+    res.status(400).json({ error: 'እባክዎ ትክክለኛ ቤተሰብ ይምረጡ።' });
+    return;
+  }
+  if (password.length < 4) {
+    res.status(400).json({
+      error: 'የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+    });
+    return;
+  }
+
+  try {
+    const todayDate = getTodayIso();
+    const result = await mutateDatabase((db) => {
+      const normalized = fullNameAm.replace(/\s+/g, ' ').toLowerCase();
+      const duplicate = db.accounts.find(
+        (a) =>
+          a.fullNameAm.trim().replace(/\s+/g, ' ').toLowerCase() ===
+            normalized && a.role === 'MEMBER'
+      );
+      if (duplicate) {
+        return {
+          ok: false as const,
+          status: 409,
+          error: 'በዚህ ስም የተመዘገበ የአባል መለያ አለ፤ እባክዎ በመግቢያ ገጽ በኩል ይግቡ።',
+        };
+      }
+      if (isPasswordTaken(db, password)) {
+        return {
+          ok: false as const,
+          status: 409,
+          error: 'ይህ የመግቢያ ኮድ አስቀድሞ በሌላ መለያ ተይዟል፤ እባክዎ የተለየ የግል ኮድ ይጠቀሙ።',
+        };
+      }
+
+      let linkedMember = memberId
+        ? db.members.find((m) => m.id === memberId && Number(m.familyId) === familyId)
+        : undefined;
+      if (!linkedMember) {
+        linkedMember = db.members.find(
+          (m) =>
+            String(m.nameAm ?? '')
+              .trim()
+              .replace(/\s+/g, ' ')
+              .toLowerCase() === normalized &&
+            Number(m.familyId) === familyId
+        );
+      }
+
+      let resolvedMemberId =
+        linkedMember && typeof linkedMember.id === 'string'
+          ? linkedMember.id
+          : undefined;
+      const resolvedPhone =
+        phone ||
+        (linkedMember && typeof linkedMember.phone === 'string'
+          ? linkedMember.phone
+          : '-');
+
+      if (!linkedMember) {
+        const famCount =
+          db.members.filter((m) => Number(m.familyId) === familyId).length + 1;
+        const newMemberId = `mem_${Date.now()}`;
+        const newMember = {
+          id: newMemberId,
+          memberCode: `ወ12-F${familyId}-${String(famCount).padStart(3, '0')}`,
+          nameEn: fullNameAm,
+          nameAm: fullNameAm,
+          email: '',
+          phone: resolvedPhone,
+          role: 'MEMBER',
+          familyId,
+          sector: 'Organization',
+          occupationEn: 'አባል',
+          occupationAm: 'አባል',
+          joinedDate: todayDate,
+          monthlyContributionBirr: 54.28,
+          status: 'Active',
+          stewardStatus: 'NONE',
+          gender: 'ወ',
+          ethnicityAm: '-',
+          orgResponsibilityAm: 'አባል',
+          isForm5UnionMember: false,
+        };
+        db.members.push(newMember);
+        const famName =
+          HIBRET_FAMILIES_META.find((f) => f.id === familyId)?.nameAm ??
+          'ሕዳሴ ቤተሰብ';
+        db.forms.form6.push({
+          id: `f6_${newMemberId}`,
+          fullName: fullNameAm,
+          familyName: famName,
+          gender: 'ወ',
+          ethnicity: '-',
+          membershipYear: todayDate.slice(0, 4),
+          memberStatus: 'ሙሉ አባል',
+          orgResponsibility: 'አባል',
+          paymentDisplay: '54.28 ብር / ወር',
+          phone: resolvedPhone,
+          rowStatus: 'PENDING',
+        });
+        resolvedMemberId = newMemberId;
+      }
+
+      const newAcc: ServerAccountRecord = {
+        id: `acc_${Date.now()}`,
+        fullNameAm,
+        role: 'MEMBER',
+        familyId,
+        memberId: resolvedMemberId,
+        passwordHash: hashPassword(password),
+        phone: resolvedPhone,
+        occupationAm:
+          (linkedMember && typeof linkedMember.orgResponsibilityAm === 'string'
+            ? linkedMember.orgResponsibilityAm
+            : undefined) || 'የሕብረት አባል',
+        createdAt: todayDate,
+      };
+      db.accounts.push(newAcc);
+
+      return {
+        ok: true as const,
+        account: sanitizeAccount(newAcc),
+        token: createSessionToken(newAcc.id),
+      };
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    res.status(201).json({
+      token: result.token,
+      account: result.account,
+    });
+  } catch {
+    res.status(500).json({ error: 'ምዝገባውን ማጠናቀቅ አልተቻለም።' });
+  }
+});
+
+authRoutes.get('/me', requireAuth, (req: AuthenticatedRequest, res) => {
+  res.json({ account: sanitizeAccount(req.account!) });
+});
+
+authRoutes.patch('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const body = (req.body ?? {}) as {
+    fullNameAm?: unknown;
+    phone?: unknown;
+    occupationAm?: unknown;
+    personalPlan?: unknown;
+    avatarUrl?: unknown;
+  };
+
+  try {
+    const updated = await mutateDatabase((db) => {
+      const acc = db.accounts.find((a) => a.id === req.account!.id);
+      if (!acc) return null;
+
+      if (typeof body.fullNameAm === 'string' && body.fullNameAm.trim()) {
+        acc.fullNameAm = body.fullNameAm.trim();
+      }
+      if (typeof body.phone === 'string') {
+        acc.phone = body.phone.trim() || '-';
+      }
+      if (typeof body.occupationAm === 'string') {
+        acc.occupationAm = body.occupationAm.trim() || acc.occupationAm;
+      }
+      if (typeof body.personalPlan === 'string') {
+        acc.personalPlan = body.personalPlan.trim() || undefined;
+      }
+      if ('avatarUrl' in body) {
+        if (
+          typeof body.avatarUrl === 'string' &&
+          (body.avatarUrl.startsWith('data:image/') ||
+            body.avatarUrl.startsWith('/api/files/'))
+        ) {
+          acc.avatarUrl = body.avatarUrl;
+        } else if (body.avatarUrl === null || body.avatarUrl === undefined) {
+          acc.avatarUrl = undefined;
+        }
+      }
+      return sanitizeAccount(acc);
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: 'መለያው አልተገኘም።' });
+      return;
+    }
+
+    res.json({ account: updated });
+  } catch {
+    res.status(500).json({ error: 'መገለጫውን ማዘመን አልተቻለም።' });
+  }
+});
+
+authRoutes.post(
+  '/change-password',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string'
+        ? req.body.currentPassword.trim()
+        : '';
+    const newPassword =
+      typeof req.body?.newPassword === 'string'
+        ? req.body.newPassword.trim()
+        : '';
+
+    if (newPassword.length < 4) {
+      res.status(400).json({
+        error: 'አዲሱ የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+      });
+      return;
+    }
+
+    try {
+      const result = await mutateDatabase((db) => {
+        const acc = db.accounts.find((a) => a.id === req.account!.id);
+        if (!acc) {
+          return { ok: false as const, status: 404, error: 'መለያው አልተገኘም።' };
+        }
+        if (acc.passwordHash && !verifyPassword(currentPassword, acc.passwordHash)) {
+          return {
+            ok: false as const,
+            status: 401,
+            error: 'የአሁኑ የይለፍ ቃል ትክክል አይደለም።',
+          };
+        }
+        if (isPasswordTaken(db, newPassword, acc.id)) {
+          return {
+            ok: false as const,
+            status: 409,
+            error: 'ይህ የመግቢያ ኮድ አስቀድሞ በሌላ መለያ ተይዟል፤ እባክዎ የተለየ የግል ኮድ ይጠቀሙ።',
+          };
+        }
+        acc.passwordHash = hashPassword(newPassword);
+        return { ok: true as const };
+      });
+
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'የይለፍ ቃሉን መቀየር አልተቻለም።' });
+    }
+  }
+);
+
+// Documents Vault password endpoints (strictly Chairperson & Vice Chairperson)
+authRoutes.post(
+  '/vault/setup',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    if (!isSupervisorRole(req.account!)) {
+      res.status(403).json({
+        error: 'የሰነዶች ማህደር የይለፍ ቃል ማዘጋጀት የሚችሉት ሰብሳቢ እና ምክትል ሰብሳቢ ብቻ ናቸው።',
+      });
+      return;
+    }
+    if (process.env.DOCS_VAULT_PASSCODE?.trim()) {
+      res.status(409).json({
+        error: 'የሰነዶች ማህደር የይለፍ ቃል በአገልጋዩ ቅንብር አስቀድሞ ተዘጋጅቷል።',
+      });
+      return;
+    }
+    const newPassword =
+      typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+    if (newPassword.length < 4) {
+      res.status(400).json({
+        error: 'የሰነዶች ማህደር የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+      });
+      return;
+    }
+    const result = await mutateDatabase((db) => {
+      if (db.docsVaultPasswordHash) {
+        return {
+          ok: false as const,
+          status: 409,
+          error: 'የሰነዶች ማህደር የይለፍ ቃል አስቀድሞ ተዘጋጅቷል።',
+        };
+      }
+      db.docsVaultPasswordHash = hashPassword(newPassword);
+      return { ok: true as const };
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
+
+authRoutes.post(
+  '/vault/verify',
+  requireAuth,
+  (req: AuthenticatedRequest, res) => {
+    if (!isSupervisorRole(req.account!)) {
+      res.status(403).json({
+        error: 'የሰነዶች ማህደር ለሕብረቱ ሰብሳቢ እና ምክትል ሰብሳቢ ብቻ የተወሰነ ነው።',
+      });
+      return;
+    }
+    const password =
+      typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+    const db = loadDatabase();
+    if (!db.docsVaultPasswordHash) {
+      res.status(409).json({
+        needsSetup: true,
+        error: 'የሰነዶች ማህደር የይለፍ ቃል ገና አልተዘጋጀም።',
+      });
+      return;
+    }
+    if (!verifyPassword(password, db.docsVaultPasswordHash)) {
+      res.status(401).json({
+        error: 'ያስገቡት የሰነዶች ማህደር የይለፍ ቃል ትክክል አይደለም።',
+      });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
+
+authRoutes.post(
+  '/vault/change',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    if (!isSupervisorRole(req.account!)) {
+      res.status(403).json({
+        error: 'የሰነዶች ማህደር የይለፍ ቃልን መቀየር የሚችሉት የሕብረቱ ሰብሳቢ እና ምክትል ሰብሳቢ ብቻ ናቸው።',
+      });
+      return;
+    }
+    if (process.env.DOCS_VAULT_PASSCODE?.trim()) {
+      res.status(409).json({
+        error: 'የይለፍ ቃሉ በአገልጋዩ ሚስጥር ቅንብር የተያዘ ስለሆነ ከዚያ ይቀየራል።',
+      });
+      return;
+    }
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string'
+        ? req.body.currentPassword.trim()
+        : '';
+    const newPassword =
+      typeof req.body?.newPassword === 'string'
+        ? req.body.newPassword.trim()
+        : '';
+
+    if (newPassword.length < 4) {
+      res.status(400).json({
+        error: 'አዲሱ የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+      });
+      return;
+    }
+
+    const result = await mutateDatabase((db) => {
+      if (
+        db.docsVaultPasswordHash &&
+        !verifyPassword(currentPassword, db.docsVaultPasswordHash)
+      ) {
+        return {
+          ok: false as const,
+          status: 401,
+          error: 'የአሁኑ የሰነዶች ማህደር የይለፍ ቃል ትክክል አይደለም።',
+        };
+      }
+      db.docsVaultPasswordHash = hashPassword(newPassword);
+      return { ok: true as const };
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
+
+export type {
+  CoordinatorSectorId,
+  HibretRole,
+  NewsCommitteeId,
+};

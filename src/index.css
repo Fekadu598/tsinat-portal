@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .dark-theme, .dark-theme *));
+
+@theme {
+  /* Brand & Semantic Palette (Sampled from Prosperity Party Logo) */
+  --color-brand-primary: #2b5ea8;
+  --color-brand-primary-hover: #1e4682;
+  --color-brand-primary-light: #6d9be0;
+  --color-brand-primary-soft: #eef4fc;
+  --color-brand-gold: #eab317;
+  --color-brand-accent: #b87b08;
+  --color-brand-accent-soft: #fef8e7;
+  --color-brand-rose: #c82462;
+  --color-brand-rose-light: #ef6396;
+  --color-brand-rose-soft: #fdf2f6;
+
+  --color-surface-light: #f8fafc;
+  --color-surface-card-light: #ffffff;
+  --color-surface-dark: #0b1120;
+  --color-surface-card-dark: #111827;
+
+  --color-ink-light: #16181c;
+  --color-ink-muted-light: #475569;
+  --color-ink-dark: #f1f5f9;
+  --color-ink-muted-dark: #94a3b8;
+
+  --color-alert-red: #dc2626;
+  --color-alert-red-bg: #fef2f2;
+  --color-alert-red-dark-bg: #450a0a;
+
+  /* Spacing & Radii */
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --shadow-card:
+    0 1px 2px 0 rgb(15 23 42 / 0.04),
+    0 10px 30px -18px rgb(15 23 42 / 0.22);
+  --shadow-soft: 0 2px 8px -4px rgb(15 23 42 / 0.12);
+}
+
+@layer base {
+  :root {
+    --font-display: 'Noto Sans Ethiopic', 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', 'Abyssinica SIL', 'Nyala', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-surface-light text-ink-light dark:bg-surface-dark dark:text-ink-dark antialiased transition-colors duration-150;
+    font-family: var(--font-sans);
+    line-height: 1.65;
+  }
+
+  :lang(am) {
+    line-height: 1.65;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    line-height: 1.35;
+  }
+
+  p, li {
+    line-height: 1.65;
+  }
+
+  ::selection {
+    background-color: rgb(43 94 168 / 0.18);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* ==========================================================================
+   Global comfort layer — readable Amharic, calm surfaces, smooth scrolling
+   ========================================================================== */
+
+/* Amharic body copy is easier to read one step larger inside the app shell. */
+main .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+main [class~="text-[11px]"] {
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+main [class~="text-[10px]"] {
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+
+main p,
+main li {
+  line-height: 1.65;
+}
+
+/* Visible keyboard focus on every interactive control. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+/* Comfortable 44px+ tap targets for actions and form controls on touch screens. */
+@media (max-width: 1023px) {
+  .tap-target,
+  main button[class*="rounded-["],
+  main a[class*="rounded-["] {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  main input[class*="rounded-["],
+  main select[class*="rounded-["] {
+    min-height: 44px;
+  }
+
+  main [role="tab"] {
+    min-height: 44px;
+  }
+}
+
+/* Thin, unobtrusive scrollbars everywhere. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.55) transparent;
+}
+
+.dark * {
+  scrollbar-color: rgb(100 116 139 / 0.6) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgb(148 163 184 / 0.55);
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgb(100 116 139 / 0.6);
+}
+
+/* Wide tables scroll sideways smoothly without pushing the page out of shape. */
+[class~="overflow-x-auto"] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+[class~="overflow-x-auto"] > table {
+  min-width: 100%;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
