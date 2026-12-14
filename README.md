@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ﻿# የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል
 
 Self-hosted web/PWA system for የጽናት ሕብረት (Woreda 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽሕፈት ቤት).
@@ -37,3 +38,6 @@ npm start
 - Backend serves API and also serves built frontend (`dist/`) when present.
 - Persistent data is stored under `DATA_DIR` (default: `./data`) with atomic writes and backup snapshots.
 - Uploaded files are stored under `UPLOADS_DIR` (default: `./data/uploads`).
+=======
+# tsinat-portal
+>>>>>>> 2592a275cccec9cf27eb740aed70ae5d52353830
