@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nContext';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -48,6 +49,7 @@ interface MainHibretPageProps {
 export const MainHibretPage: React.FC<MainHibretPageProps> = ({
   onOpenAuth,
 }) => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     isSupervisor,
@@ -224,7 +226,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
         isPublic: false,
       });
 
-      notifySuccess('ሰነዱ በተሳካ ሁኔታ ወደ ማህደሩ ተጭኗል።');
+      notifySuccess(translateUi("ሰነዱ በተሳካ ሁኔታ ወደ ማህደሩ ተጭኗል።"));
       setDocCode('');
       setTitleAm('');
       setSummaryAm('');
@@ -233,7 +235,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
       setUploadOpen(false);
     } catch (err) {
       setUploadErr(
-        err instanceof Error ? err.message : 'ሰነዱን መጫን አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ሰነዱን መጫን አልተቻለም።")
       );
     } finally {
       setUploading(false);
@@ -307,7 +309,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
       setVaultPasswordInput('');
       setVaultConfirmInput('');
       setVaultUnlocked(true);
-      notifySuccess('የሰነዶች ማህደር የይለፍ ቃል በተሳካ ሁኔታ ተዘጋጅቷል።');
+      notifySuccess(translateUi("የሰነዶች ማህደር የይለፍ ቃል በተሳካ ሁኔታ ተዘጋጅቷል።"));
       return;
     }
 
@@ -321,7 +323,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
     }
     setVaultPasswordInput('');
     setVaultUnlocked(true);
-    notifySuccess('የሰነዶች ማህደሩ ተከፍቷል።');
+    notifySuccess(translateUi("የሰነዶች ማህደሩ ተከፍቷል።"));
   };
 
   if (!currentAccount || !isSupervisor) {
@@ -332,10 +334,10 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
         </div>
         <div className="space-y-2 max-w-md mx-auto">
           <h1 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
-            የሕብረት ሰነዶች ማህደር — የተገደበ መዳረሻ
+            {translateUi("የሕብረት ሰነዶች ማህደር — የተገደበ መዳረሻ")}
           </h1>
           <p className="text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark">
-            ሁሉም የሕብረቱ ሰነዶች የሚያዙትና የሚጸድቁት በዋና ሰብሳቢ እና ምክትል ሰብሳቢ መለያ ውስጥ በየይለፍ ቃል ጥበቃ ብቻ ነው። ለጋራ ገጽ የተመረጡ ዶክመንቶች ብቻ ለሕዝብ ይታያሉ።
+            {translateUi("ሁሉም የሕብረቱ ሰነዶች የሚያዙትና የሚጸድቁት በዋና ሰብሳቢ እና ምክትል ሰብሳቢ መለያ ውስጥ በየይለፍ ቃል ጥበቃ ብቻ ነው። ለጋራ ገጽ የተመረጡ ዶክመንቶች ብቻ ለሕዝብ ይታያሉ።")}
           </p>
         </div>
         {!currentAccount && onOpenAuth && (
@@ -345,7 +347,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
           >
             <LogIn className="h-4 w-4" />
-            <span>ግባ</span>
+            <span>{translateUi("ግባ")}</span>
           </button>
         )}
       </div>
@@ -365,13 +367,13 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
               <div className="space-y-1">
                 <h1 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
                   {hasDocsVaultPassword
-                    ? 'የሰነዶች ማህደር መክፈቻ የይለፍ ቃል'
-                    : 'የሰነዶች ማህደር የይለፍ ቃል መጀመሪያ ያዘጋጁ'}
+                    ? translateUi("የሰነዶች ማህደር መክፈቻ የይለፍ ቃል")
+                    : translateUi("የሰነዶች ማህደር የይለፍ ቃል መጀመሪያ ያዘጋጁ")}
                 </h1>
                 <p className="text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark">
                   {hasDocsVaultPassword
-                    ? 'ወደ ሕብረቱ ሰነዶች ማህደር ለመግባት የመክፈቻ የይለፍ ቃል ያስገቡ።'
-                    : 'ገና የሰነዶች ማህደር የይለፍ ቃል ስላልተዘጋጀ ለመጀመሪያ ጊዜ እዚህ ያዘጋጁ።'}
+                    ? translateUi("ወደ ሕብረቱ ሰነዶች ማህደር ለመግባት የመክፈቻ የይለፍ ቃል ያስገቡ።")
+                    : translateUi("ገና የሰነዶች ማህደር የይለፍ ቃል ስላልተዘጋጀ ለመጀመሪያ ጊዜ እዚህ ያዘጋጁ።")}
                 </p>
               </div>
             </div>
@@ -381,7 +383,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                 role="alert"
                 className="rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300"
               >
-                {vaultError}
+                {translateUi(vaultError)}
               </div>
             )}
 
@@ -395,14 +397,14 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                   className="block text-xs font-semibold text-ink-light dark:text-ink-dark"
                 >
                   {hasDocsVaultPassword
-                    ? 'የሰነዶች ማህደር የይለፍ ቃል'
-                    : 'አዲስ የሰነዶች ማህደር የይለፍ ቃል (ቢያንስ 4 ቁምፊ)'}
+                    ? translateUi("የሰነዶች ማህደር የይለፍ ቃል")
+                    : translateUi("አዲስ የሰነዶች ማህደር የይለፍ ቃል (ቢያንስ 4 ቁምፊ)")}
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     id="docs-vault-password"
-                    type={showVaultPassword ? 'text' : 'password'}
+                    type={showVaultPassword ? "text" : "password"}
                     required
                     autoFocus
                     value={vaultPasswordInput}
@@ -410,14 +412,14 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                       setVaultPasswordInput(e.target.value);
                       setVaultError('');
                     }}
-                    placeholder="የሰነዶች ማህደር የይለፍ ቃል ያስገቡ..."
+                    placeholder={translateUi("የሰነዶች ማህደር የይለፍ ቃል ያስገቡ...")}
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-2.5 pl-9 pr-10 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowVaultPassword((v) => !v)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                    aria-label={showVaultPassword ? 'ደብቅ' : 'አሳይ'}
+                    aria-label={showVaultPassword ? translateUi("ደብቅ") : translateUi("አሳይ")}
                   >
                     {showVaultPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -431,15 +433,15 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
               {!hasDocsVaultPassword && (
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የይለፍ ቃሉን ያረጋግጡ
+                    {translateUi("የይለፍ ቃሉን ያረጋግጡ")}
                   </label>
                   <input
-                    type={showVaultPassword ? 'text' : 'password'}
+                    type={showVaultPassword ? "text" : "password"}
                     required
                     minLength={4}
                     value={vaultConfirmInput}
                     onChange={(e) => setVaultConfirmInput(e.target.value)}
-                    placeholder="በድጋሚ ያስገቡ..."
+                    placeholder={translateUi("በድጋሚ ያስገቡ...")}
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                   />
                 </div>
@@ -453,10 +455,10 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                 <Unlock className="h-4 w-4" />
                 <span>
                   {vaultChecking
-                    ? 'በማረጋገጥ ላይ...'
+                    ? translateUi("በማረጋገጥ ላይ...")
                     : hasDocsVaultPassword
-                      ? 'ሰነዶችን ክፈት'
-                      : 'የይለፍ ቃል አዘጋጅተው ይክፈቱ'}
+                      ? translateUi("ሰነዶችን ክፈት")
+                      : translateUi("የይለፍ ቃል አዘጋጅተው ይክፈቱ")}
                 </span>
               </button>
             </form>
@@ -471,10 +473,10 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-ink-light dark:text-ink-dark">
-            ዋና ሕብረት — የሰነዶች ማህደር
+            {translateUi("ዋና ሕብረት — የሰነዶች ማህደር")}
           </h1>
           <p className="mt-0.5 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            የጸደቁ ዶክመንቶችን «ለጋራ ገጽ ይፋ አድርግ» በመምረጥ በሕዝብ መነሻ ገጽ ላይ ማሳየት ይችላሉ።
+            {translateUi("የጸደቁ ዶክመንቶችን «ለጋራ ገጽ ይፋ አድርግ» በመምረጥ በሕዝብ መነሻ ገጽ ላይ ማሳየት ይችላሉ።")}
           </p>
         </div>
 
@@ -488,7 +490,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5 text-brand-rose dark:text-brand-rose-light" />
-            <span>ማህደሩን ቆልፍ</span>
+            <span>{translateUi("ማህደሩን ቆልፍ")}</span>
           </button>
 
           <button
@@ -500,7 +502,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            <span>ሰነድ ጫን</span>
+            <span>{translateUi("ሰነድ ጫን")}</span>
           </button>
         </div>
       </div>
@@ -514,7 +516,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="በቁልፍ ቃል፣ በርዕስ፣ በኮድ (ወ12/...) ወይም በአቅራቢ ፈልግ..."
+              placeholder={translateUi("በቁልፍ ቃል፣ በርዕስ፣ በኮድ (ወ12/...) ወይም በአቅራቢ ፈልግ...")}
               className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-2 pl-9 pr-8 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             />
             {search && (
@@ -522,7 +524,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                 type="button"
                 onClick={() => setSearch('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                aria-label="ፍለጋን አጽዳ"
+                aria-label={translateUi("ፍለጋን አጽዳ")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -533,36 +535,36 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              aria-label="በማጽደቅ ሁኔታ አጣራ"
+              aria-label={translateUi("በማጽደቅ ሁኔታ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-3 py-2 text-xs font-medium text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ሁኔታ</option>
-              <option value="APPROVED">✓ የጸደቁ ሰነዶች</option>
-              <option value="PENDING">በመጠባበቅ ላይ ያሉ</option>
+              <option value="ALL">{translateUi("ሁሉም ሁኔታ")}</option>
+              <option value="APPROVED">{translateUi("✓ የጸደቁ ሰነዶች")}</option>
+              <option value="PENDING">{translateUi("በመጠባበቅ ላይ ያሉ")}</option>
             </select>
 
             <select
               value={scopeFilter}
               onChange={(e) => setScopeFilter(e.target.value as ScopeFilter)}
-              aria-label="በክፍል አጣራ"
+              aria-label={translateUi("በክፍል አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-3 py-2 text-xs font-medium text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ክፍሎች</option>
-              <option value="MAIN">ዋና ሕብረት</option>
-              <option value="SECTOR">የዘርፎች ሰነዶች</option>
-              <option value="COMMITTEE">የዜና ኮሚቴ ሰነዶች</option>
-              <option value="FAMILY">የቤተሰቦች ሰነዶች</option>
+              <option value="ALL">{translateUi("ሁሉም ክፍሎች")}</option>
+              <option value="MAIN">{translateUi("ዋና ሕብረት")}</option>
+              <option value="SECTOR">{translateUi("የዘርፎች ሰነዶች")}</option>
+              <option value="COMMITTEE">{translateUi("የዜና ኮሚቴ ሰነዶች")}</option>
+              <option value="FAMILY">{translateUi("የቤተሰቦች ሰነዶች")}</option>
             </select>
 
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-              aria-label="ቅደም ተከተል"
+              aria-label={translateUi("ቅደም ተከተል")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-3 py-2 text-xs font-medium text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="NEWEST">በቀን (አዲሱ መጀመሪያ)</option>
-              <option value="OLDEST">በቀን (ቀደም ያለው)</option>
-              <option value="TITLE">በርዕስ ቅደም ተከተል</option>
+              <option value="NEWEST">{translateUi("በቀን (አዲሱ መጀመሪያ)")}</option>
+              <option value="OLDEST">{translateUi("በቀን (ቀደም ያለው)")}</option>
+              <option value="TITLE">{translateUi("በርዕስ ቅደም ተከተል")}</option>
             </select>
 
             {hasActiveFilters && (
@@ -572,7 +574,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                 className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>አጽዳ</span>
+                <span>{translateUi("አጽዳ")}</span>
               </button>
             )}
           </div>
@@ -582,7 +584,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
           <div
             className="inline-flex flex-wrap gap-1.5"
             role="tablist"
-            aria-label="የሰነድ ምድብ ማጣሪያ"
+            aria-label={translateUi("የሰነድ ምድብ ማጣሪያ")}
           >
             {MAIN_CATEGORIES.map((cat) => {
               const count = categoryCounts[cat] ?? 0;
@@ -596,16 +598,16 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                   onClick={() => setCategoryFilter(cat)}
                   className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-brand-primary bg-brand-primary text-white'
-                      : 'border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark'
+                      ? "border-brand-primary bg-brand-primary text-white"
+                      : "border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
                   }`}
                 >
-                  <span>{cat === 'ALL' ? 'ሁሉም' : cat}</span>
+                  <span>{cat === 'ALL' ? translateUi("ሁሉም") : cat}</span>
                   <span
                     className={`font-mono-tabular text-[11px] ${
                       active
-                        ? 'text-white/90'
-                        : 'text-ink-muted-light dark:text-ink-muted-dark'
+                        ? "text-white/90"
+                        : "text-ink-muted-light dark:text-ink-muted-dark"
                     }`}
                   >
                     ({count})
@@ -618,11 +620,11 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
           <div className="inline-flex items-center gap-1.5 text-xs font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark shrink-0">
             <Filter className="h-3.5 w-3.5 text-brand-primary" />
             <span>
-              የተገኙ ሰነዶች፦{' '}
+              {translateUi("የተገኙ ሰነዶች፦")}{' '}
               <strong className="text-ink-light dark:text-ink-dark">
                 {visibleDocuments.length}
               </strong>{' '}
-              ከ {baseDocuments.length}
+              {translateUi("ከ")} {baseDocuments.length}
             </span>
           </div>
         </div>
@@ -633,8 +635,8 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
         <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-12 text-center space-y-3">
           <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
             {hasActiveFilters
-              ? 'በገቡት ቁልፍ ቃል እና በተመረጠው ማጣሪያ የተገኘ ሰነድ የለም።'
-              : 'እስካሁን የተቀመጠ ሰነድ የለም።'}
+              ? translateUi("በገቡት ቁልፍ ቃል እና በተመረጠው ማጣሪያ የተገኘ ሰነድ የለም።")
+              : translateUi("እስካሁን የተቀመጠ ሰነድ የለም።")}
           </p>
         </div>
       ) : (
@@ -660,25 +662,25 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                     {doc.isPublic && (
                       <span className="inline-flex items-center gap-1 rounded bg-brand-primary-soft dark:bg-brand-primary/25 px-2 py-0.5 text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light">
                         <Globe className="h-3 w-3" />
-                        <span>የጋራ ገጽ</span>
+                        <span>{translateUi("የጋራ ገጽ")}</span>
                       </span>
                     )}
                     <span
                       className={`inline-flex items-center gap-1 text-xs font-semibold ${
                         doc.status === 'APPROVED'
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-brand-accent dark:text-brand-gold'
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-brand-accent dark:text-brand-gold"
                       }`}
                     >
                       {doc.status === 'APPROVED' ? (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>የጸደቀ</span>
+                          <span>{translateUi("የጸደቀ")}</span>
                         </>
                       ) : (
                         <>
                           <Clock className="h-3.5 w-3.5" />
-                          <span>በመጠባበቅ ላይ</span>
+                          <span>{translateUi("በመጠባበቅ ላይ")}</span>
                         </>
                       )}
                     </span>
@@ -695,7 +697,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs">
                 <span className="text-ink-muted-light dark:text-ink-muted-dark">
-                  አቅራቢ፦{' '}
+                  {translateUi("አቅራቢ፦")}{' '}
                   <span className="font-medium text-ink-light dark:text-ink-dark">
                     {doc.submittedBy}
                   </span>
@@ -708,7 +710,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                     className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-3 py-1.5 font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
                   >
                     <Eye className="h-3.5 w-3.5 text-brand-primary dark:text-brand-primary-light" />
-                    <span>እይ</span>
+                    <span>{translateUi("እይ")}</span>
                   </button>
                   <button
                     type="button"
@@ -716,7 +718,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                     className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-3 py-1.5 font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>አውርድ</span>
+                    <span>{translateUi("አውርድ")}</span>
                   </button>
                   {doc.status === 'PENDING' && (
                     <button
@@ -725,7 +727,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                       className="inline-flex items-center gap-1 rounded-[var(--radius-control)] bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>አጽድቅ</span>
+                      <span>{translateUi("አጽድቅ")}</span>
                     </button>
                   )}
                   {doc.status === 'APPROVED' && (
@@ -736,13 +738,13 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                       }
                       className={`inline-flex items-center gap-1 rounded-[var(--radius-control)] border px-2.5 py-1.5 font-semibold cursor-pointer whitespace-nowrap ${
                         doc.isPublic
-                          ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
-                          : 'border-brand-primary/30 bg-brand-primary-soft text-brand-primary dark:bg-brand-primary/20 dark:text-brand-primary-light'
+                          ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                          : "border-brand-primary/30 bg-brand-primary-soft text-brand-primary dark:bg-brand-primary/20 dark:text-brand-primary-light"
                       }`}
                     >
                       <Globe className="h-3.5 w-3.5" />
                       <span>
-                        {doc.isPublic ? 'ከጋራ ገጽ አንሳ' : 'ለጋራ ገጽ ይፋ አድርግ'}
+                        {doc.isPublic ? translateUi("ከጋራ ገጽ አንሳ") : translateUi("ለጋራ ገጽ ይፋ አድርግ")}
                       </span>
                     </button>
                   )}
@@ -750,7 +752,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                     type="button"
                     onClick={() => void deleteDocument(doc.id)}
                     className="rounded-[var(--radius-control)] p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                    aria-label="ሰነዱን ሰርዝ"
+                    aria-label={translateUi("ሰነዱን ሰርዝ")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -794,14 +796,14 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
                 <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  አዲስ ሰነድ ወደ ዋና ሕብረት መጫኛ
+                  {translateUi("አዲስ ሰነድ ወደ ዋና ሕብረት መጫኛ")}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setUploadOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -820,19 +822,19 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የሰነድ መለያ ቁጥር
+                    {translateUi("የሰነድ መለያ ቁጥር")}
                   </label>
                   <input
                     type="text"
                     value={docCode}
                     onChange={(e) => setDocCode(e.target.value)}
-                    placeholder="ወ12/ጽሕ/005/2018"
+                    placeholder={translateUi("ወ12/ጽሕ/005/2018")}
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የሰነድ ምድብ
+                    {translateUi("የሰነድ ምድብ")}
                   </label>
                   <select
                     value={category}
@@ -852,34 +854,34 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የሰነዱ ርዕስ
+                  {translateUi("የሰነዱ ርዕስ")}
                 </label>
                 <input
                   type="text"
                   required
                   value={titleAm}
                   onChange={(e) => setTitleAm(e.target.value)}
-                  placeholder="የሰነዱን ሙሉ ርዕስ ያስገቡ..."
+                  placeholder={translateUi("የሰነዱን ሙሉ ርዕስ ያስገቡ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የሰነዱ አጭር መግለጫ
+                  {translateUi("የሰነዱ አጭር መግለጫ")}
                 </label>
                 <textarea
                   rows={3}
                   value={summaryAm}
                   onChange={(e) => setSummaryAm(e.target.value)}
-                  placeholder="የሰነዱ ዋና ይዘትና ማጠቃለያ..."
+                  placeholder={translateUi("የሰነዱ ዋና ይዘትና ማጠቃለያ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የPDF ፋይል ይምረጡ (አማራጭ)
+                  {translateUi("የPDF ፋይል ይምረጡ (አማራጭ)")}
                 </label>
                 <label className="flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-slate-300 dark:border-slate-700 px-3 py-2.5 text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
                   <Upload className="h-4 w-4 text-brand-primary" />
@@ -903,14 +905,14 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                   onClick={() => setUploadOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={uploading}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {uploading ? 'በመጫን ላይ...' : 'ሰነዱን ጫን እና አጽድቅ'}
+                  {uploading ? translateUi("በመጫን ላይ...") : translateUi("ሰነዱን ጫን እና አጽድቅ")}
                 </button>
               </div>
             </form>

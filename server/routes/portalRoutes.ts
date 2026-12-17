@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { HIBRET_FAMILIES_META } from '../../src/data/hibretSeedData.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { requireAuth, requireSupervisor } from '../middleware.ts';
+import { deriveForm4Payment } from '../seed.ts';
 import {
   hashPassword,
   isSupervisorRole,
@@ -75,8 +76,7 @@ const VALID_FORM_KEYS = [
   'form1',
   'form2',
   'form3',
-  'form4A',
-  'form4B',
+  'form4',
   'form5',
   'form6',
   'form7',
@@ -227,8 +227,7 @@ portalRoutes.get('/workspace', requireAuth, (req: AuthenticatedRequest, res) => 
           form1: [],
           form2: [],
           form3: [],
-          form4A: [],
-          form4B: [],
+          form4: [],
           form5: [],
           form6: [],
           form7: [],
@@ -1793,9 +1792,13 @@ portalRoutes.post(
             approvedDate: todayDate,
           }
         : { rowStatus: 'PENDING' };
-      db.forms.form4A.push({
-        id: `f4a_${newId}`,
-        fullName: newMember.nameAm,
+      db.forms.form4.push({
+        id: `f4_${newId}`,
+        index: String(db.forms.form4.length + 1),
+        name: newMember.nameAm,
+        fatherName: '',
+        grandfatherName: '',
+        phone: newMember.phone,
         gender: newMember.gender,
         ethnicity: newMember.ethnicityAm,
         educationLevel: '-',
@@ -1803,19 +1806,9 @@ portalRoutes.post(
         workplace: '-',
         responsibility: newMember.orgResponsibilityAm,
         salary: '-',
+        partyFeeBirr: String(newMember.monthlyContributionBirr),
+        partyFeePercent: '-',
         membershipYear,
-        ...rowApproval,
-      });
-      db.forms.form4B.push({
-        id: `f4b_${newId}`,
-        fullName: newMember.nameAm,
-        organizedFamily: famName,
-        partyResponsibility: newMember.orgResponsibilityAm,
-        netSalary: '-',
-        paymentPercent: '-',
-        paymentBirr: String(newMember.monthlyContributionBirr),
-        address: '-',
-        phone: newMember.phone,
         ...rowApproval,
       });
       db.forms.form6.push({
@@ -1874,17 +1867,17 @@ portalRoutes.patch(
         target.monthlyContributionBirr = Math.round(parsed * 100) / 100;
       }
 
-      const f4a = db.forms.form4A.find((r) => String(r.id) === `f4a_${id}`);
-      if (f4a) {
-        f4a.fullName = target.nameAm;
-        f4a.responsibility = target.orgResponsibilityAm;
-      }
-      const f4b = db.forms.form4B.find((r) => String(r.id) === `f4b_${id}`);
-      if (f4b) {
-        f4b.fullName = target.nameAm;
-        f4b.partyResponsibility = target.orgResponsibilityAm;
-        f4b.paymentBirr = String(target.monthlyContributionBirr);
-        f4b.phone = target.phone;
+      const f4 = db.forms.form4.find((r) => String(r.id) === `f4_${id}`);
+      if (f4) {
+        f4.name = target.nameAm;
+        f4.responsibility = target.orgResponsibilityAm;
+        f4.phone = target.phone;
+        const payment = deriveForm4Payment(
+          String(f4.salary ?? ''),
+          String(target.monthlyContributionBirr)
+        );
+        f4.partyFeeBirr = payment.partyFeeBirr;
+        f4.partyFeePercent = payment.partyFeePercent;
       }
       const f6 = db.forms.form6.find((r) => String(r.id) === `f6_${id}`);
       if (f6) {
@@ -1917,8 +1910,7 @@ portalRoutes.delete(
         return { ok: false as const, status: 403, error: 'ፈቃድ የለዎትም።' };
       }
       db.members.splice(idx, 1);
-      db.forms.form4A = db.forms.form4A.filter((r) => String(r.id) !== `f4a_${id}`);
-      db.forms.form4B = db.forms.form4B.filter((r) => String(r.id) !== `f4b_${id}`);
+      db.forms.form4 = db.forms.form4.filter((r) => String(r.id) !== `f4_${id}`);
       db.forms.form6 = db.forms.form6.filter((r) => String(r.id) !== `f6_${id}`);
       return { ok: true as const };
     });

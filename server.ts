@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import compression from 'compression';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -16,8 +17,10 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(corsMiddleware);
+app.use(compression());
 app.use(express.json({ limit: '15mb' }));
 
 // Initialize persistent backend store on startup
@@ -46,10 +49,35 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        etag: true,
+        lastModified: true,
+        setHeaders: (res, filePath) => {
+          const fileName = path.basename(filePath);
+          const isHashedAsset =
+            path.dirname(filePath) === path.join(distDir, 'assets');
+          if (isHashedAsset) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=31536000, immutable'
+            );
+          } else if (
+            ['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest'].includes(
+              fileName
+            )
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexFile);
       } else {
         res.status(404).send('Application build not found.');

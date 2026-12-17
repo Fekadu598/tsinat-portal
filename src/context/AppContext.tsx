@@ -18,8 +18,7 @@ import type {
   Form1Row,
   Form2Row,
   Form3Row,
-  Form4ARow,
-  Form4BRow,
+  Form4Row,
   Form5Row,
   Form6Row,
   Form7Row,
@@ -30,6 +29,8 @@ import type {
   HibretNewsPost,
   HibretRole,
   LoginDirectoryAccount,
+  LoginTargetKey,
+  LoginTargetType,
   MemberProfile,
   NewsCommitteeId,
   NewsCommitteeNote,
@@ -42,8 +43,7 @@ export interface OfficialFormsState {
   form1: Form1Row[];
   form2: Form2Row[];
   form3: Form3Row[];
-  form4A: Form4ARow[];
-  form4B: Form4BRow[];
+  form4: Form4Row[];
   form5: Form5Row[];
   form6: Form6Row[];
   form7: Form7Row[];
@@ -56,8 +56,7 @@ const EMPTY_FORMS: OfficialFormsState = {
   form1: [],
   form2: [],
   form3: [],
-  form4A: [],
-  form4B: [],
+  form4: [],
   form5: [],
   form6: [],
   form7: [],
@@ -154,8 +153,10 @@ interface AppContextValue {
     password: string
   ) => Promise<{ ok: boolean; account?: HibretAccount; error?: string }>;
   loginWithAccount: (input: {
-    accountId: string;
+    accountId?: string;
     password: string;
+    targetType?: LoginTargetType;
+    targetKey?: LoginTargetKey;
     expectedRole?: string;
     expectedSectorId?: CoordinatorSectorId;
     expectedCommitteeId?: NewsCommitteeId;
@@ -401,10 +402,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [theme]);
 
-  useEffect(() => {
-    document.documentElement.lang = 'am';
-  }, []);
-
   const refreshPublicAndDirectory = useCallback(async () => {
     try {
       const [pub, dir] = await Promise.all([
@@ -477,14 +474,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'ማስጀመር አልተቻለም።',
+        error: err instanceof Error ? err.message : "ማስጀመር አልተቻለም።",
       };
     }
   };
 
   const loginWithAccount = async (input: {
-    accountId: string;
+    accountId?: string;
     password: string;
+    targetType?: LoginTargetType;
+    targetKey?: LoginTargetKey;
     expectedRole?: string;
     expectedSectorId?: CoordinatorSectorId;
     expectedCommitteeId?: NewsCommitteeId;
@@ -505,7 +504,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'መግባት አልተቻለም።',
+        error: err instanceof Error ? err.message : "መግባት አልተቻለም።",
       };
     }
   };
@@ -532,7 +531,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'ምዝገባው አልተሳካም።',
+        error: err instanceof Error ? err.message : "ምዝገባው አልተሳካም።",
       };
     }
   };
@@ -569,7 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'መለያ መፍጠር አልተቻለም።',
+        error: err instanceof Error ? err.message : "መለያ መፍጠር አልተቻለም።",
       };
     }
   };
@@ -588,7 +587,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'መለያውን ማዘመን አልተቻለም።',
+        error: err instanceof Error ? err.message : "መለያውን ማዘመን አልተቻለም።",
       };
     }
   };
@@ -605,7 +604,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'መለያውን መሰረዝ አልተቻለም።',
+        error: err instanceof Error ? err.message : "መለያውን መሰረዝ አልተቻለም።",
       };
     }
   };
@@ -634,7 +633,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'የይለፍ ቃል መቀየር አልተቻለም።',
+        error: err instanceof Error ? err.message : "የይለፍ ቃል መቀየር አልተቻለም።",
       };
     }
   };
@@ -651,7 +650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (err) {
         return {
           ok: false,
-          error: err instanceof Error ? err.message : 'ማዘጋጀት አልተቻለም።',
+          error: err instanceof Error ? err.message : "ማዘጋጀት አልተቻለም።",
         };
       }
     };
@@ -666,7 +665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         return { ok: true };
       } catch (err) {
         const msg =
-          err instanceof Error ? err.message : 'ፓስዎርዱ ትክክል አይደለም።';
+          err instanceof Error ? err.message : "ፓስዎርዱ ትክክል አይደለም።";
         return {
           ok: false,
           needsSetup: !hasDocsVaultPassword,
@@ -687,7 +686,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (err) {
         return {
           ok: false,
-          error: err instanceof Error ? err.message : 'ፓስዎርዱን መቀየር አልተቻለም።',
+          error: err instanceof Error ? err.message : "ፓስዎርዱን መቀየር አልተቻለም።",
         };
       }
     };

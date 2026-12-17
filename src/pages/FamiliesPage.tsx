@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nContext';
 import React, { useMemo, useState } from 'react';
 import {
   Calendar,
@@ -22,7 +23,7 @@ import {
 } from 'lucide-react';
 import { PDFViewer } from '../components/common/PDFViewer';
 import { useApp } from '../context/AppContext';
-import { HIBRET_FAMILIES_META } from '../data/hibretSeedData';
+import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
 import { fetchAuthorizedFileBlobUrl } from '../services/apiClient';
@@ -35,6 +36,7 @@ interface FamiliesPageProps {
 }
 
 export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     isSupervisor,
@@ -123,6 +125,10 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     }
     return selectedFamilyId;
   }, [isFamilyChair, isMember, currentAccount, selectedFamilyId]);
+  const activeFamilyChair =
+    isFamilyChair && currentAccount?.familyId === activeFamilyId
+      ? currentAccount
+      : undefined;
 
   const activeFamilyMeta = useMemo(
     () =>
@@ -209,12 +215,12 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         </div>
         <div className="space-y-1.5 max-w-md mx-auto">
           <h1 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
-            የቤተሰቦች ማህደር — የተገደበ መዳረሻ
+            {translateUi("የቤተሰቦች ማህደር — የተገደበ መዳረሻ")}
           </h1>
           <p className="text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark">
             {currentAccount
-              ? 'ይህ ክፍል ለሕብረቱ ዋና/ምክትል ሰብሳቢዎች፣ ለ4ቱ ቤተሰቦች ሰብሳቢዎች እና ለየቤተሰቡ አባላት ብቻ የተዘጋጀ ነው።'
-              : 'የቤተሰብዎን አባላት እና እንቅስቃሴዎች ለማየት በግል አባል መለያዎ ወይም በአመራር መለያዎ ይግቡ።'}
+              ? translateUi("ይህ ክፍል ለሕብረቱ ዋና/ምክትል ሰብሳቢዎች፣ ለ4ቱ ቤተሰቦች ሰብሳቢዎች እና ለየቤተሰቡ አባላት ብቻ የተዘጋጀ ነው።")
+              : translateUi("የቤተሰብዎን አባላት እና እንቅስቃሴዎች ለማየት በግል አባል መለያዎ ወይም በአመራር መለያዎ ይግቡ።")}
           </p>
         </div>
         {!currentAccount && (
@@ -224,7 +230,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
           >
             <LogIn className="h-4 w-4" />
-            <span>ግባ</span>
+            <span>{translateUi("ግባ")}</span>
           </button>
         )}
       </div>
@@ -246,7 +252,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         phone: mPhone.trim() || '-',
         joinedYear: mYear.trim() || '2018',
       });
-      notifySuccess('አዲሱ የቤተሰብ አባል በተሳካ ሁኔታ ተመዝግቧል።');
+      notifySuccess(translateUi("አዲሱ የቤተሰብ አባል በተሳካ ሁኔታ ተመዝግቧል።"));
       setMName('');
       setMEthnicity('');
       setMResp('አባል');
@@ -254,7 +260,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       setAddMemberOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'አባሉን መመዝገብ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("አባሉን መመዝገብ አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -281,11 +287,11 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         occupationAm: editResp.trim() || 'አባል',
         monthlyContributionBirr: Number(editBirr) || 0,
       });
-      notifySuccess('የአባሉ መረጃ በተሳካ ሁኔታ ተዘምኗል።');
+      notifySuccess(translateUi("የአባሉ መረጃ በተሳካ ሁኔታ ተዘምኗል።"));
       setEditingMember(null);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'የአባሉን መረጃ ማዘመን አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("የአባሉን መረጃ ማዘመን አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -306,14 +312,14 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         attendeesCount: Math.max(0, Number(actAttendees) || 0),
         notesAm: actNotes.trim() || actTitle.trim(),
       });
-      notifySuccess('የቤተሰብ እንቅስቃሴው በተሳካ ሁኔታ ተመዝግቧል።');
+      notifySuccess(translateUi("የቤተሰብ እንቅስቃሴው በተሳካ ሁኔታ ተመዝግቧል።"));
       setActTitle('');
       setActLocation('');
       setActNotes('');
       setActModalOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'እንቅስቃሴውን መመዝገብ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("እንቅስቃሴውን መመዝገብ አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -359,7 +365,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         fileUrl: resolvedUrl,
         fileName: docFileName || `${code.replace(/\//g, '_')}.pdf`,
       });
-      notifySuccess('ሰነዱ በተሳካ ሁኔታ ተጭኗል።');
+      notifySuccess(translateUi("ሰነዱ በተሳካ ሁኔታ ተጭኗል።"));
       setDocTitle('');
       setDocCode('');
       setDocSummary('');
@@ -368,7 +374,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       setDocModalOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'ሰነዱን መጫን አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ሰነዱን መጫን አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -378,10 +384,10 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   const handleUploadMinuteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageFamily || submitting || minuteUploading) return;
-    if (!minuteFile) { notifyError('እባክዎ የቃለ-ጉባኤ ፋይል ይምረጡ።'); return; }
-    if (!minuteTopic.trim()) { notifyError('የውይይት ርዕስ ያስፈልጋል።'); return; }
+    if (!minuteFile) { notifyError(translateUi("እባክዎ የቃለ-ጉባኤ ፋይል ይምረጡ።")); return; }
+    if (!minuteTopic.trim()) { notifyError(translateUi("የውይይት ርዕስ ያስፈልጋል።")); return; }
     const slotTaken = (familyMeetingMinutes || []).some((m: any) => m.familyId === activeFamilyId && m.slot === minuteSlot);
-    if (slotTaken) { notifyError('ይህ የውይይት ቁጥር ቀድሞ ተመዝግቧል።'); return; }
+    if (slotTaken) { notifyError(translateUi("ይህ የውይይት ቁጥር ቀድሞ ተመዝግቧል።")); return; }
     setMinuteUploading(true);
     try {
       await uploadFamilyMeetingMinute({
@@ -393,14 +399,14 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         compositionNotes: minuteComposition.trim(),
         file: minuteFile,
       });
-      notifySuccess('የቤተሰብ ውይይት በተሳካ ሁኔታ ተመዝግቧል።');
+      notifySuccess(translateUi("የቤተሰብ ውይይት በተሳካ ሁኔታ ተመዝግቧል።"));
       setMinuteModalOpen(false);
       setMinuteTopic('');
       setMinuteAttendance('');
       setMinuteComposition('');
       setMinuteFile(null);
     } catch (err) {
-      notifyError(err instanceof Error ? err.message : 'የውይይት መዝገብ መጫን አልተቻለም።');
+      notifyError(err instanceof Error ? err.message : translateUi("የውይይት መዝገብ መጫን አልተቻለም።"));
     } finally {
       setMinuteUploading(false);
     }
@@ -454,7 +460,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       m.phone,
     ]);
     exportRowsToCsv(headers, rows, `tsinat_family_${activeFamilyId}_roster`);
-    notifySuccess('የቤተሰብ አባላት ዝርዝሩ በተሳካ ሁኔታ ተወርዷል።');
+    notifySuccess(translateUi("የቤተሰብ አባላት ዝርዝሩ በተሳካ ሁኔታ ተወርዷል።"));
   };
 
   const totalFamilyBirr = familyMembers.reduce(
@@ -470,14 +476,14 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>
               {isSupervisor
-                ? 'ሙሉ የ4ቱ ቤተሰቦች እይታ (የሕብረት አመራር)'
+                ? translateUi("ሙሉ የ4ቱ ቤተሰቦች እይታ (የሕብረት አመራር)")
                 : isFamilyChair
-                  ? 'የተመደበልዎ ቤተሰብ መሥሪያ ገጽ ብቻ'
-                  : 'የግል ቤተሰብዎ እይታ (የአባል መለያ)'}
+                  ? translateUi("የተመደበልዎ ቤተሰብ መሥሪያ ገጽ ብቻ")
+                  : translateUi("የግል ቤተሰብዎ እይታ (የአባል መለያ)")}
             </span>
           </div>
           <h1 className="mt-1 font-display text-2xl font-bold text-ink-light dark:text-ink-dark">
-            {isSupervisor ? 'የቤተሰቦች ማህደር' : activeFamilyMeta.nameAm}
+            {isSupervisor ? translateUi("የቤተሰቦች ማህደር") : activeFamilyMeta.nameAm}
           </h1>
         </div>
 
@@ -489,7 +495,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer whitespace-nowrap"
             >
               <UserPlus className="h-3.5 w-3.5" />
-              <span>አባል ጨምር</span>
+              <span>{translateUi("አባል ጨምር")}</span>
             </button>
             <button
               type="button"
@@ -497,7 +503,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5 text-brand-accent" />
-              <span>የቤተሰብ ውይይት መዝግብ</span>
+              <span>{translateUi("የቤተሰብ ውይይት መዝግብ")}</span>
             </button>
             <button
               type="button"
@@ -505,7 +511,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
             >
               <Upload className="h-3.5 w-3.5 text-brand-primary" />
-              <span>ፋይል / ቃለ-ጉባኤ ጫን</span>
+              <span>{translateUi("ፋይል / ቃለ-ጉባኤ ጫን")}</span>
             </button>
           </div>
         )}
@@ -532,31 +538,22 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 }}
                 className={`text-left rounded-[var(--radius-control)] border p-4 transition-colors cursor-pointer ${
                   active
-                    ? 'border-brand-primary bg-brand-primary text-white'
-                    : 'border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark hover:border-brand-primary/40'
+                    ? "border-brand-primary bg-brand-primary text-white"
+                    : "border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark hover:border-brand-primary/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <Users
                     className={`h-4 w-4 ${
-                      active ? 'text-white' : 'text-brand-primary dark:text-brand-primary-light'
+                      active ? "text-white" : "text-brand-primary dark:text-brand-primary-light"
                     }`}
                   />
                   <span className="font-mono-tabular text-xs font-bold">
-                    {count} አባላት
+                    {count} {translateUi("አባላት")}
                   </span>
                 </div>
                 <p className="mt-2 font-display text-sm font-bold">
                   {fam.nameAm}
-                </p>
-                <p
-                  className={`mt-0.5 text-xs truncate ${
-                    active
-                      ? 'text-white/85'
-                      : 'text-ink-muted-light dark:text-ink-muted-dark'
-                  }`}
-                >
-                  ሰብሳቢ፦ {fam.chairpersonAm}
                 </p>
               </button>
             );
@@ -570,29 +567,39 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           <h2 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
             {activeFamilyMeta.nameAm}
           </h2>
-          <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            የቤተሰብ ሰብሳቢ፦{' '}
-            <span className="font-semibold text-ink-light dark:text-ink-dark">
-              {activeFamilyMeta.chairpersonAm}
-            </span>{' '}
-            ·{' '}
-            <span className="font-mono-tabular">
-              {activeFamilyMeta.chairpersonPhone}
-            </span>
-          </p>
-          <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            <MapPin className="h-3.5 w-3.5 text-brand-accent dark:text-brand-gold" />
-            <span>
-              ሳምንታዊ መድረክ፦ {activeFamilyMeta.meetingDayAm}{' '}
-              {activeFamilyMeta.meetingTimeAm} · {activeFamilyMeta.meetingPlaceAm}
-            </span>
-          </p>
+          {activeFamilyChair && (
+            <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+              {translateUi("የቤተሰብ ሰብሳቢ፦")}{' '}
+              <span className="font-semibold text-ink-light dark:text-ink-dark">
+                {activeFamilyChair.fullNameAm}
+              </span>
+              {activeFamilyChair.phone && (
+                <>
+                  {' · '}
+                  <span className="font-mono-tabular">
+                    {activeFamilyChair.phone}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
+          {(activeFamilyMeta.meetingDayAm ||
+            activeFamilyMeta.meetingTimeAm ||
+            activeFamilyMeta.meetingPlaceAm) && (
+            <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted-light dark:text-ink-muted-dark">
+              <MapPin className="h-3.5 w-3.5 text-brand-accent dark:text-brand-gold" />
+              <span>
+                {translateUi("ሳምንታዊ መድረክ፦")} {activeFamilyMeta.meetingDayAm}{' '}
+                {activeFamilyMeta.meetingTimeAm} · {activeFamilyMeta.meetingPlaceAm}
+              </span>
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-6 text-xs">
           <div>
             <p className="text-ink-muted-light dark:text-ink-muted-dark">
-              ጠቅላላ አባላት
+              {translateUi("ጠቅላላ አባላት")}
             </p>
             <p className="mt-0.5 font-mono-tabular text-lg font-bold text-ink-light dark:text-ink-dark">
               {familyMembers.length}
@@ -601,7 +608,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           {canManageFamily && (
             <div>
               <p className="text-ink-muted-light dark:text-ink-muted-dark">
-                ወርሃዊ መዋጮ ድምር
+                {translateUi("ወርሃዊ መዋጮ ድምር")}
               </p>
               <p className="mt-0.5 font-mono-tabular text-lg font-bold text-brand-primary dark:text-brand-primary-light">
                 {formatBirr(totalFamilyBirr)}
@@ -616,23 +623,23 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-semibold text-brand-primary dark:text-brand-primary-light">
-                የግል የአባልነት ሁኔታዬ
+                {translateUi("የግል የአባልነት ሁኔታዬ")}
               </p>
               <h3 className="mt-0.5 font-display text-base font-bold text-ink-light dark:text-ink-dark">
                 {ownMemberRecord.nameAm}
               </h3>
               <p className="mt-0.5 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                መለያ ኮድ፦{' '}
+                {translateUi("መለያ ኮድ፦")}{' '}
                 <span className="font-mono-tabular font-semibold text-ink-light dark:text-ink-dark">
                   {ownMemberRecord.memberCode}
                 </span>{' '}
-                · ኃላፊነት፦ {ownMemberRecord.orgResponsibilityAm ?? 'አባል'}
+                {translateUi("· ኃላፊነት፦")} {ownMemberRecord.orgResponsibilityAm ?? 'አባል'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-6 text-xs">
               <div>
                 <p className="text-ink-muted-light dark:text-ink-muted-dark">
-                  ወርሃዊ መዋጮ
+                  {translateUi("ወርሃዊ መዋጮ")}
                 </p>
                 <p className="mt-0.5 font-mono-tabular text-base font-bold text-brand-primary dark:text-brand-primary-light">
                   {formatBirr(ownMemberRecord.monthlyContributionBirr)}
@@ -640,13 +647,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
               <div>
                 <p className="text-ink-muted-light dark:text-ink-muted-dark">
-                  የአባልነት ሁኔታ
+                  {translateUi("የአባልነት ሁኔታ")}
                 </p>
                 <p className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                   {ownMemberRecord.status === 'Active'
-                    ? 'ንቁ አባል'
+                    ? translateUi("ንቁ አባል")
                     : ownMemberRecord.status === 'Inactive'
-                      ? 'ንቁ ያልሆነ'
+                      ? translateUi("ንቁ ያልሆነ")
                       : ownMemberRecord.status}
                 </p>
               </div>
@@ -660,10 +667,10 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-              የቤተሰብ አባላት ዝርዝር
+              {translateUi("የቤተሰብ አባላት ዝርዝር")}
             </h3>
             <p className="text-xs font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-              የሚታዩ አባላት፦ {familyMembers.length} ከ {familyMembersTotal.length}
+              {translateUi("የሚታዩ አባላት፦")} {familyMembers.length} {translateUi("ከ")} {familyMembersTotal.length}
             </p>
           </div>
 
@@ -674,7 +681,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="በስም፣ በስልክ ወይም በኃላፊነት ፈልግ..."
+                placeholder={translateUi("በስም፣ በስልክ ወይም በኃላፊነት ፈልግ...")}
                 className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
               />
               {search && (
@@ -682,7 +689,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   type="button"
                   onClick={() => setSearch('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                  aria-label="ፍለጋን አጽዳ"
+                  aria-label={translateUi("ፍለጋን አጽዳ")}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -693,12 +700,12 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               onChange={(e) =>
                 setGenderFilter(e.target.value as 'ALL' | 'ወ' | 'ሴ')
               }
-              aria-label="በፆታ አጣራ"
+              aria-label={translateUi("በፆታ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ፆታ</option>
-              <option value="ወ">ወ (ወንድ)</option>
-              <option value="ሴ">ሴ (ሴት)</option>
+              <option value="ALL">{translateUi("ሁሉም ፆታ")}</option>
+              <option value="ወ">{translateUi("ወ (ወንድ)")}</option>
+              <option value="ሴ">{translateUi("ሴ (ሴት)")}</option>
             </select>
             {(search || genderFilter !== 'ALL') && (
               <button
@@ -710,7 +717,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>አጽዳ</span>
+                <span>{translateUi("አጽዳ")}</span>
               </button>
             )}
             {canManageFamily && (
@@ -720,7 +727,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 px-3 py-1.5 text-xs font-semibold text-brand-primary dark:text-brand-primary-light cursor-pointer whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>በኤክሴል አውርድ</span>
+                <span>{translateUi("በኤክሴል አውርድ")}</span>
               </button>
             )}
           </div>
@@ -729,26 +736,26 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         {familyMembers.length === 0 ? (
           <p className="py-8 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
             {familyMembersTotal.length > 0
-              ? 'በገቡት ፍለጋ እና ማጣሪያ የተገኘ የቤተሰብ አባል የለም።'
-              : 'እስካሁን የተመዘገበ የቤተሰብ አባል የለም።'}
+              ? translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ የቤተሰብ አባል የለም።")
+              : translateUi("እስካሁን የተመዘገበ የቤተሰብ አባል የለም።")}
           </p>
         ) : (
           <div className="max-h-[65vh] overflow-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                 <tr>
-                  <th className="px-3 py-2.5 font-semibold">ተ.ቁ</th>
-                  <th className="px-3 py-2.5 font-semibold">ሙሉ ስም</th>
-                  <th className="px-3 py-2.5 font-semibold">ፆታ</th>
+                  <th className="px-3 py-2.5 font-semibold">{translateUi("ተ.ቁ")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{translateUi("ሙሉ ስም")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{translateUi("ፆታ")}</th>
                   {canManageFamily && (
-                    <th className="px-3 py-2.5 font-semibold">ብሔር</th>
+                    <th className="px-3 py-2.5 font-semibold">{translateUi("ብሔር")}</th>
                   )}
-                  <th className="px-3 py-2.5 font-semibold">ኃላፊነት</th>
+                  <th className="px-3 py-2.5 font-semibold">{translateUi("ኃላፊነት")}</th>
                   {canManageFamily && (
                     <>
-                      <th className="px-3 py-2.5 font-semibold text-right">መዋጮ (ብር)</th>
-                      <th className="px-3 py-2.5 font-semibold">ስልክ ቁጥር</th>
-                      <th className="px-3 py-2.5 font-semibold text-right">እርምጃ</th>
+                      <th className="px-3 py-2.5 font-semibold text-right">{translateUi("መዋጮ (ብር)")}</th>
+                      <th className="px-3 py-2.5 font-semibold">{translateUi("ስልክ ቁጥር")}</th>
+                      <th className="px-3 py-2.5 font-semibold text-right">{translateUi("እርምጃ")}</th>
                     </>
                   )}
                 </tr>
@@ -763,8 +770,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                       key={m.id}
                       className={
                         isOwnRow
-                          ? 'bg-brand-primary-soft/35 dark:bg-brand-primary/15'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          ? "bg-brand-primary-soft/35 dark:bg-brand-primary/15"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                       }
                     >
                       <td className="px-3 py-2.5 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
@@ -774,7 +781,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                         <span>{m.nameAm}</span>
                         {isOwnRow && (
                           <span className="ml-2 rounded bg-brand-primary px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            እርስዎ
+                            {translateUi("እርስዎ")}
                           </span>
                         )}
                       </td>
@@ -802,7 +809,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                               type="button"
                               onClick={() => openEditModal(m)}
                               className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-brand-primary dark:hover:bg-slate-800 cursor-pointer"
-                              aria-label="አስተካክል"
+                              aria-label={translateUi("አስተካክል")}
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
@@ -812,7 +819,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                                 void deleteFamilyMember(m.id);
                               }}
                               className="ml-1 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                              aria-label="ሰርዝ"
+                              aria-label={translateUi("ሰርዝ")}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -842,20 +849,20 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           <section className="mt-6 rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-sm">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">የቤተሰብ ውይይት መዝገብ</p>
-                <h2 className="mt-1 font-display text-lg font-bold text-ink-light dark:text-ink-dark">የቤተሰብ ውይይቶች (1–12)</h2>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">{translateUi("የቤተሰብ ውይይት መዝገብ")}</p>
+                <h2 className="mt-1 font-display text-lg font-bold text-ink-light dark:text-ink-dark">{translateUi("የቤተሰብ ውይይቶች (1–12)")}</h2>
                 <p className="mt-1 text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark">
-                  እያንዳንዱ ውይይት የተቃኘ ቃለ-ጉባኤ (ምስል/PDF)፣ ቀን፣ ርዕስ፣ ተሳትፎ እና የገምጋሚ ሁኔታ ይይዛል። በሰብሳቢ/ምክትል ሰብሳቢ ወይም በፖለቲካ ዘርፍ ከተገመገመ በኋላ መዝገቡ ይቆለፋል።
+                  {translateUi("እያንዳንዱ ውይይት የተቃኘ ቃለ-ጉባኤ (ምስል/PDF)፣ ቀን፣ ርዕስ፣ ተሳትፎ እና የገምጋሚ ሁኔታ ይይዛል። በሰብሳቢ/ምክትል ሰብሳቢ ወይም በፖለቲካ ዘርፍ ከተገመገመ በኋላ መዝገቡ ይቆለፋል።")}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">
-                  የተጠበቁ {securedCount}/12
+                  {translateUi("የተጠበቁ")} {securedCount}/12
                 </span>
                 {canUploadMinutes && (
                   <button type="button" onClick={() => { setMinuteSlot(([1,2,3,4,5,6,7,8,9,10,11,12].find(n=>!bySlot.has(n)) as number) || 1); setMinuteDate(todayDate); setMinuteModalOpen(true); }}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer">
-                    <Upload className="h-3.5 w-3.5" /> <span>የውይይት መዝገብ ጫን</span>
+                    <Upload className="h-3.5 w-3.5" /> <span>{translateUi("የውይይት መዝገብ ጫን")}</span>
                   </button>
                 )}
               </div>
@@ -866,47 +873,47 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 const rec = bySlot.get(slot) as FamilyMeetingMinute | undefined;
                 const locked = Boolean(rec && (rec.isSecured || rec.status === 'secured'));
                 return (
-                  <div key={slot} className={`rounded-[var(--radius-control)] border p-3 ${locked ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/10' : rec ? 'border-amber-200 bg-amber-50/40 dark:border-amber-900/60 dark:bg-amber-950/10' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/40'}`}>
+                  <div key={slot} className={`rounded-[var(--radius-control)] border p-3 ${locked ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/10" : rec ? "border-amber-200 bg-amber-50/40 dark:border-amber-900/60 dark:bg-amber-950/10" : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/40"}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-bold text-ink-light dark:text-ink-dark">የቤተሰብ ውይይት {slot}</p>
-                        <p className="mt-0.5 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">{rec ? rec.meetingDate : 'ገና አልተመዘገበም'}</p>
+                        <p className="text-sm font-bold text-ink-light dark:text-ink-dark">{translateUi("የቤተሰብ ውይይት")} {slot}</p>
+                        <p className="mt-0.5 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">{rec ? rec.meetingDate : translateUi("ገና አልተመዘገበም")}</p>
                       </div>
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${locked ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : rec ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
-                        {locked ? <><Lock className="h-3 w-3"/> የተጠበቀ</> : rec ? <><Clock className="h-3 w-3"/> የተመዘገበ</> : 'ባዶ'}
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : rec ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
+                        {locked ? <><Lock className="h-3 w-3"/> {translateUi("የተጠበቀ")}</> : rec ? <><Clock className="h-3 w-3"/> {translateUi("የተመዘገበ")}</> : translateUi("ባዶ")}
                       </span>
                     </div>
                     {rec ? (
                       <div className="mt-2 space-y-1.5">
                         <p className="text-xs font-semibold text-ink-light dark:text-ink-dark line-clamp-2">{rec.discussionTopic}</p>
-                        {rec.attendanceNotes && <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark line-clamp-2">ተሳትፎ፡ {rec.attendanceNotes}</p>}
-                        {rec.compositionNotes && <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark line-clamp-2">ቅንብር፡ {rec.compositionNotes}</p>}
+                        {rec.attendanceNotes && <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark line-clamp-2">{translateUi("ተሳትፎ፡")} {rec.attendanceNotes}</p>}
+                        {rec.compositionNotes && <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark line-clamp-2">{translateUi("ቅንብር፡")} {rec.compositionNotes}</p>}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <a href={rec.fileUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                            <Eye className="h-3 w-3" /> ፋይል ክፈት
+                            <Eye className="h-3 w-3" /> {translateUi("ፋይል ክፈት")}
                           </a>
                           {canReviewMinutes && !locked && (
-                            <button type="button" onClick={async ()=>{ try{ await reviewFamilyMeetingMinute(activeFamilyId, rec.id); notifySuccess('የውይይት መዝገቡ ተገምግሞ ተቆልፏል።'); } catch(err){ notifyError(err instanceof Error ? err.message : 'ማጽደቅ አልተቻለም።'); } }}
+                            <button type="button" onClick={async ()=>{ try{ await reviewFamilyMeetingMinute(activeFamilyId, rec.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(err){ notifyError(err instanceof Error ? err.message : translateUi("ማጽደቅ አልተቻለም።")); } }}
                               className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">
-                              <ShieldCheck className="h-3 w-3" /> ገምግም እና ቆልፍ
+                              <ShieldCheck className="h-3 w-3" /> {translateUi("ገምግም እና ቆልፍ")}
                             </button>
                           )}
                         </div>
                         <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-                          የጫነው፡ {rec.uploadedByName} • {new Date(rec.uploadedAt).toLocaleDateString('am-ET')}
+                          {translateUi("የጫነው፡")} {rec.uploadedByName} • {new Date(rec.uploadedAt).toLocaleDateString('am-ET')}
                           {locked && rec.reviewedByName ? ` • ገምጋሚ፡ ${rec.reviewedByName}` : ''}
                         </p>
-                        <p className="text-[10px] font-mono text-slate-400 break-all">SHA-256: {rec.sha256.slice(0,16)}…</p>
+                        <p className="text-[10px] font-mono text-slate-400 break-all">{translateUi("SHA-256:")} {rec.sha256.slice(0,16)}…</p>
                       </div>
                     ) : (
                       <div className="mt-3">
                         {canUploadMinutes ? (
                           <button type="button" onClick={() => { setMinuteSlot(slot); setMinuteDate(todayDate); setMinuteModalOpen(true); }}
                             className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                            <Plus className="h-3 w-3" /> ይህን ቦታ ሙላ
+                            <Plus className="h-3 w-3" /> {translateUi("ይህን ቦታ ሙላ")}
                           </button>
                         ) : (
-                          <p className="text-[11px] text-slate-400">መዝገብ የለም።</p>
+                          <p className="text-[11px] text-slate-400">{translateUi("መዝገብ የለም።")}</p>
                         )}
                       </div>
                     )}
@@ -920,7 +927,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       {/* Family Activities & Documents */}
       <div
         className={`grid grid-cols-1 gap-6 ${
-          canManageFamily ? 'lg:grid-cols-2' : ''
+          canManageFamily ? "lg:grid-cols-2" : ''
         }`}
       >
         <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-[var(--shadow-card)] space-y-4">
@@ -928,7 +935,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-brand-accent dark:text-brand-gold" />
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                የቤተሰቡ ውይይቶች እና እንቅስቃሴዎች
+                {translateUi("የቤተሰቡ ውይይቶች እና እንቅስቃሴዎች")}
               </h3>
             </div>
             <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
@@ -942,7 +949,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               type="text"
               value={activitySearch}
               onChange={(e) => setActivitySearch(e.target.value)}
-              placeholder="የቤተሰብ ውይይት ወይም ቦታ ፈልግ..."
+              placeholder={translateUi("የቤተሰብ ውይይት ወይም ቦታ ፈልግ...")}
               className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             />
             {activitySearch && (
@@ -950,7 +957,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 type="button"
                 onClick={() => setActivitySearch('')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                aria-label="ፍለጋን አጽዳ"
+                aria-label={translateUi("ፍለጋን አጽዳ")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -960,8 +967,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           {familyActivitiesList.length === 0 ? (
             <p className="py-6 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
               {familyActivitiesTotal.length > 0
-                ? 'በገቡት ቁልፍ ቃል የተገኘ የቤተሰብ ውይይት የለም።'
-                : 'እስካሁን የተመዘገበ የቤተሰብ ውይይት የለም።'}
+                ? translateUi("በገቡት ቁልፍ ቃል የተገኘ የቤተሰብ ውይይት የለም።")
+                : translateUi("እስካሁን የተመዘገበ የቤተሰብ ውይይት የለም።")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -983,7 +990,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                             void deleteFamilyActivity(act.id);
                           }}
                           className="text-slate-400 hover:text-red-600 cursor-pointer"
-                          aria-label="ውይይቱን ሰርዝ"
+                          aria-label={translateUi("ውይይቱን ሰርዝ")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -997,7 +1004,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                     {act.notesAm}
                   </p>
                   <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                    ቦታ፦ {act.locationAm} · ተሳታፊዎች፦{' '}
+                    {translateUi("ቦታ፦")} {act.locationAm} {translateUi("· ተሳታፊዎች፦")}{' '}
                     <span className="font-mono-tabular font-semibold">
                       {act.attendeesCount}
                     </span>
@@ -1014,7 +1021,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                  የቤተሰቡ ፋይሎች እና ቃለ-ጉባኤዎች
+                  {translateUi("የቤተሰቡ ፋይሎች እና ቃለ-ጉባኤዎች")}
                 </h3>
               </div>
               <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
@@ -1029,7 +1036,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   type="text"
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
-                  placeholder="በርዕስ ወይም በኮድ ፈልግ..."
+                  placeholder={translateUi("በርዕስ ወይም በኮድ ፈልግ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
                 {docSearch && (
@@ -1037,7 +1044,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                     type="button"
                     onClick={() => setDocSearch('')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                    aria-label="ፍለጋን አጽዳ"
+                    aria-label={translateUi("ፍለጋን አጽዳ")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1050,20 +1057,20 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                     e.target.value as 'ALL' | 'APPROVED' | 'PENDING'
                   )
                 }
-                aria-label="በማጽደቅ ሁኔታ አጣራ"
+                aria-label={translateUi("በማጽደቅ ሁኔታ አጣራ")}
                 className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
               >
-                <option value="ALL">ሁሉም ሁኔታ</option>
-                <option value="APPROVED">✓ የጸደቀ</option>
-                <option value="PENDING">በመጠባበቅ ላይ</option>
+                <option value="ALL">{translateUi("ሁሉም ሁኔታ")}</option>
+                <option value="APPROVED">{translateUi("✓ የጸደቀ")}</option>
+                <option value="PENDING">{translateUi("በመጠባበቅ ላይ")}</option>
               </select>
             </div>
 
             {familyDocsList.length === 0 ? (
               <p className="py-6 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
                 {familyDocsTotal.length > 0
-                  ? 'በገቡት ፍለጋ እና ማጣሪያ የተገኘ የቤተሰብ ሰነድ የለም።'
-                  : 'እስካሁን የተቀመጠ የቤተሰብ ሰነድ የለም።'}
+                  ? translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ የቤተሰብ ሰነድ የለም።")
+                  : translateUi("እስካሁን የተቀመጠ የቤተሰብ ሰነድ የለም።")}
               </p>
             ) : (
               <div className="space-y-3">
@@ -1079,19 +1086,19 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                       <span
                         className={`inline-flex items-center gap-1 font-semibold ${
                           doc.status === 'APPROVED'
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-brand-accent dark:text-brand-gold'
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-brand-accent dark:text-brand-gold"
                         }`}
                       >
                         {doc.status === 'APPROVED' ? (
                           <>
                             <CheckCircle2 className="h-3 w-3" />
-                            <span>የጸደቀ</span>
+                            <span>{translateUi("የጸደቀ")}</span>
                           </>
                         ) : (
                           <>
                             <Clock className="h-3 w-3" />
-                            <span>በመጠባበቅ ላይ</span>
+                            <span>{translateUi("በመጠባበቅ ላይ")}</span>
                           </>
                         )}
                       </span>
@@ -1106,7 +1113,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                         className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                       >
                         <Eye className="h-3 w-3 text-brand-primary" />
-                        <span>እይ</span>
+                        <span>{translateUi("እይ")}</span>
                       </button>
                       {doc.fileUrl && (
                         <button
@@ -1117,7 +1124,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                           className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                         >
                           <Download className="h-3 w-3" />
-                          <span>አውርድ</span>
+                          <span>{translateUi("አውርድ")}</span>
                         </button>
                       )}
                       {isSupervisor && doc.status === 'PENDING' && (
@@ -1129,7 +1136,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                           className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                         >
                           <CheckCircle2 className="h-3 w-3" />
-                          <span>አጽድቅ</span>
+                          <span>{translateUi("አጽድቅ")}</span>
                         </button>
                       )}
                       <button
@@ -1140,7 +1147,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                         className="inline-flex items-center gap-1 rounded border border-red-200 dark:border-red-900 px-2 py-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
-                        <span>ሰርዝ</span>
+                        <span>{translateUi("ሰርዝ")}</span>
                       </button>
                     </div>
                   </div>
@@ -1181,13 +1188,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                ወደ {activeFamilyMeta.nameAm} አዲስ አባል መጨመሪያ
+                {translateUi("ወደ")} {activeFamilyMeta.nameAm} {translateUi("አዲስ አባል መጨመሪያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setAddMemberOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1195,7 +1202,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <form onSubmit={handleAddMemberSubmit} className="p-5 space-y-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ሙሉ ስም (ከነአያት)
+                  {translateUi("ሙሉ ስም (ከነአያት)")}
                 </label>
                 <input
                   type="text"
@@ -1208,20 +1215,20 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ፆታ
+                    {translateUi("ፆታ")}
                   </label>
                   <select
                     value={mGender}
                     onChange={(e) => setMGender(e.target.value as 'ወ' | 'ሴ')}
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                   >
-                    <option value="ወ">ወ (ወንድ)</option>
-                    <option value="ሴ">ሴ (ሴት)</option>
+                    <option value="ወ">{translateUi("ወ (ወንድ)")}</option>
+                    <option value="ሴ">{translateUi("ሴ (ሴት)")}</option>
                   </select>
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ብሔር
+                    {translateUi("ብሔር")}
                   </label>
                   <input
                     type="text"
@@ -1234,7 +1241,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    በድርጅት ኃላፊነት
+                    {translateUi("በድርጅት ኃላፊነት")}
                   </label>
                   <input
                     type="text"
@@ -1245,7 +1252,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ወርሃዊ መዋጮ (ብር)
+                    {translateUi("ወርሃዊ መዋጮ (ብር)")}
                   </label>
                   <input
                     type="number"
@@ -1259,7 +1266,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ስልክ ቁጥር
+                    {translateUi("ስልክ ቁጥር")}
                   </label>
                   <input
                     type="text"
@@ -1271,7 +1278,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የአባልነት ዘመን
+                    {translateUi("የአባልነት ዘመን")}
                   </label>
                   <input
                     type="text"
@@ -1287,13 +1294,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setAddMemberOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                 >
-                  አባሉን መዝግብ
+                  {translateUi("አባሉን መዝግብ")}
                 </button>
               </div>
             </form>
@@ -1316,13 +1323,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                የአባል መረጃ ማስተካከያ
+                {translateUi("የአባል መረጃ ማስተካከያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingMember(null)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1330,7 +1337,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <form onSubmit={handleEditMemberSubmit} className="p-5 space-y-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ሙሉ ስም
+                  {translateUi("ሙሉ ስም")}
                 </label>
                 <input
                   type="text"
@@ -1342,7 +1349,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  በድርጅት ኃላፊነት
+                  {translateUi("በድርጅት ኃላፊነት")}
                 </label>
                 <input
                   type="text"
@@ -1354,7 +1361,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ወርሃዊ መዋጮ (ብር)
+                    {translateUi("ወርሃዊ መዋጮ (ብር)")}
                   </label>
                   <input
                     type="number"
@@ -1366,7 +1373,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ስልክ ቁጥር
+                    {translateUi("ስልክ ቁጥር")}
                   </label>
                   <input
                     type="text"
@@ -1382,13 +1389,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setEditingMember(null)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                 >
-                  ለውጡን አስቀምጥ
+                  {translateUi("ለውጡን አስቀምጥ")}
                 </button>
               </div>
             </form>
@@ -1411,13 +1418,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                {withYePrefix(activeFamilyMeta.nameAm)} እንቅስቃሴ መመዝገቢያ
+                {withYePrefix(activeFamilyMeta.nameAm)} {translateUi("እንቅስቃሴ መመዝገቢያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setActModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1425,7 +1432,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <form onSubmit={handleAddActivitySubmit} className="p-5 space-y-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የእንቅስቃሴው ርዕስ
+                  {translateUi("የእንቅስቃሴው ርዕስ")}
                 </label>
                 <input
                   type="text"
@@ -1438,7 +1445,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ዓይነት
+                    {translateUi("ዓይነት")}
                   </label>
                   <input
                     type="text"
@@ -1449,7 +1456,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ቀን
+                    {translateUi("ቀን")}
                   </label>
                   <input
                     type="date"
@@ -1462,7 +1469,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ቦታ
+                    {translateUi("ቦታ")}
                   </label>
                   <input
                     type="text"
@@ -1474,7 +1481,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተገኙ አባላት ብዛት
+                    {translateUi("የተገኙ አባላት ብዛት")}
                   </label>
                   <input
                     type="number"
@@ -1487,7 +1494,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ማስታወሻ
+                  {translateUi("ማስታወሻ")}
                 </label>
                 <textarea
                   rows={2}
@@ -1502,13 +1509,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setActModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                 >
-                  እንቅስቃሴውን አስቀምጥ
+                  {translateUi("እንቅስቃሴውን አስቀምጥ")}
                 </button>
               </div>
             </form>
@@ -1531,13 +1538,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                {withYePrefix(activeFamilyMeta.nameAm)} ሰነድ መጫኛ
+                {withYePrefix(activeFamilyMeta.nameAm)} {translateUi("ሰነድ መጫኛ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setDocModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1545,7 +1552,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <form onSubmit={handleAddDocSubmit} className="p-5 space-y-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የሰነድ ኮድ
+                  {translateUi("የሰነድ ኮድ")}
                 </label>
                 <input
                   type="text"
@@ -1557,7 +1564,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የሰነዱ ርዕስ
+                  {translateUi("የሰነዱ ርዕስ")}
                 </label>
                 <input
                   type="text"
@@ -1569,7 +1576,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ማጠቃለያ
+                  {translateUi("ማጠቃለያ")}
                 </label>
                 <textarea
                   rows={2}
@@ -1582,7 +1589,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 <Upload className="h-4 w-4 text-brand-primary" />
                 <span>
                   {uploadingFile
-                    ? 'ፋይሉን በመጫን ላይ...'
+                    ? translateUi("ፋይሉን በመጫን ላይ...")
                     : docFileName || 'PDF ፋይል ምረጥ (አማራጭ)'}
                 </span>
                 <input
@@ -1600,14 +1607,14 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setDocModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={uploadingFile || submitting}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {submitting ? 'በመጫን ላይ...' : 'ሰነዱን ጫን'}
+                  {submitting ? translateUi("በመጫን ላይ...") : translateUi("ሰነዱን ጫን")}
                 </button>
               </div>
             </form>
@@ -1622,48 +1629,48 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">የቤተሰብ ውይይት</p>
-                <h2 className="mt-0.5 font-display text-lg font-bold text-ink-light dark:text-ink-dark">የውይይት መዝገብ መጨመር</h2>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">{translateUi("የቤተሰብ ውይይት")}</p>
+                <h2 className="mt-0.5 font-display text-lg font-bold text-ink-light dark:text-ink-dark">{translateUi("የውይይት መዝገብ መጨመር")}</h2>
               </div>
-              <button type="button" onClick={() => !minuteUploading && setMinuteModalOpen(false)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="ዝጋ"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => !minuteUploading && setMinuteModalOpen(false)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label={translateUi("ዝጋ")}><X className="h-4 w-4" /></button>
             </div>
             <form onSubmit={handleUploadMinuteSubmit} className="space-y-3 px-5 py-4 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">የውይይት ቁጥር (1–12)</label>
+                  <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የውይይት ቁጥር (1–12)")}</label>
                   <select value={minuteSlot} onChange={(e)=>setMinuteSlot(Number(e.target.value))} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
                     {Array.from({length:12},(_,i)=>i+1).map(n => {
                       const taken = (familyMeetingMinutes||[]).some((m:any)=>m.familyId===activeFamilyId && m.slot===n);
-                      return <option key={n} value={n} disabled={taken}>{'የቤተሰብ ውይይት ' + n + (taken ? ' (ተመዝግቧል)' : '')}</option>;
+                      return <option key={n} value={n} disabled={taken}>{'የቤተሰብ ውይይት ' + n + (taken ? translateUi(" (ተመዝግቧል)") : '')}</option>;
                     })}
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">የተካሄደበት ቀን</label>
+                  <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የተካሄደበት ቀን")}</label>
                   <input type="date" value={minuteDate} onChange={(e)=>setMinuteDate(e.target.value)} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">የውይይት ርዕስ</label>
-                <input type="text" value={minuteTopic} onChange={(e)=>setMinuteTopic(e.target.value)} required className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder="የውይይቱ ዋና ርዕስ" />
+                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የውይይት ርዕስ")}</label>
+                <input type="text" value={minuteTopic} onChange={(e)=>setMinuteTopic(e.target.value)} required className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder={translateUi("የውይይቱ ዋና ርዕስ")} />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">የተሳትፎ ማስታወሻ</label>
-                <textarea value={minuteAttendance} onChange={(e)=>setMinuteAttendance(e.target.value)} rows={2} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder="የተገኙ አባላት ብዛት/ዝርዝር" />
+                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የተሳትፎ ማስታወሻ")}</label>
+                <textarea value={minuteAttendance} onChange={(e)=>setMinuteAttendance(e.target.value)} rows={2} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder={translateUi("የተገኙ አባላት ብዛት/ዝርዝር")} />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">የውይይት ድምዳሜ / ተጨማሪ ማስታወሻ</label>
-                <textarea value={minuteComposition} onChange={(e)=>setMinuteComposition(e.target.value)} rows={2} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder="አጭር ድምዳሜ ወይም የተወሰነ ነጥብ" />
+                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የውይይት ድምዳሜ / ተጨማሪ ማስታወሻ")}</label>
+                <textarea value={minuteComposition} onChange={(e)=>setMinuteComposition(e.target.value)} rows={2} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder={translateUi("አጭር ድምዳሜ ወይም የተወሰነ ነጥብ")} />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">የተቃኘ ቃለ-ጉባኤ ፋይል (ምስል/PDF)</label>
+                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የተቃኘ ቃለ-ጉባኤ ፋይል (ምስል/PDF)")}</label>
                 <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e)=>setMinuteFile(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-primary/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-primary" />
-                <p className="text-[10px] text-slate-500">ከተጫነ በኋላ በሰብሳቢ/ምክትል ሰብሳቢ ወይም በፖለቲካ ዘርፍ ሲገመገም ይቆለፋል እና አይተካም።</p>
+                <p className="text-[10px] text-slate-500">{translateUi("ከተጫነ በኋላ በሰብሳቢ/ምክትል ሰብሳቢ ወይም በፖለቲካ ዘርፍ ሲገመገም ይቆለፋል እና አይተካም።")}</p>
               </div>
               <div className="flex justify-end gap-2 pt-1">
-                <button type="button" disabled={minuteUploading} onClick={()=>setMinuteModalOpen(false)} className="rounded-[var(--radius-control)] px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer">ይቅር</button>
+                <button type="button" disabled={minuteUploading} onClick={()=>setMinuteModalOpen(false)} className="rounded-[var(--radius-control)] px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer">{translateUi("ይቅር")}</button>
                 <button type="submit" disabled={minuteUploading} className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer">
-                  {minuteUploading ? 'በመጫን ላይ...' : 'መዝገብ አስቀምጥ'}
+                  {minuteUploading ? translateUi("በመጫን ላይ...") : translateUi("መዝገብ አስቀምጥ")}
                 </button>
               </div>
             </form>

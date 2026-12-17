@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/I18nContext';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -18,10 +19,10 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { getHibretRoleLabelAm } from '../../data/hibretSeedData';
+import { getHibretRoleLabelAm } from '../../data/hibretUiMetadata';
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher';
 import type { AppSection } from '../../pages/HomePage';
 import { FeedbackToast } from '../common/FeedbackToast';
-import { PWAInstallButton } from '../common/PWAInstallButton';
 
 interface MainLayoutProps {
   activeSection: AppSection;
@@ -52,6 +53,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   onOpenAuth,
   children,
 }) => {
+  const { t: translateUi } = useI18n();
   const { currentAccount, isSupervisor, theme, toggleTheme, logout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -190,21 +192,21 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
           >
             <img
               src="/logo.webp"
-              alt="የጽናት ሕብረት"
+              alt={translateUi("የጽናት ሕብረት")}
               className="h-11 w-11 shrink-0 rounded-full object-cover bg-white border border-slate-200 dark:border-slate-700"
             />
             <div className="min-w-0">
               <p className="line-clamp-2 font-display text-[13px] font-bold leading-snug text-ink-light dark:text-ink-dark group-hover:text-brand-primary dark:group-hover:text-brand-primary-light transition-colors">
-                የጽናት ሕብረት ዲጂታል ማዕከል
+                {translateUi("የጽናት ሕብረት ዲጂታል ማዕከል")}
               </p>
               <p className="mt-1 truncate text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                አቃቂ ቃሊቲ · ወረዳ 12
+                {translateUi("አቃቂ ቃሊቲ · ወረዳ 12")}
               </p>
             </div>
           </button>
         </div>
 
-        <nav className="p-3 space-y-1.5" aria-label="ዋና የዳሰሳ ምናሌ">
+        <nav className="p-3 space-y-1.5" aria-label={translateUi("ዋና የዳሰሳ ምናሌ")}>
           {navItems.map((item) => {
             const active = activeSection === item.id;
             return (
@@ -215,12 +217,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 aria-current={active ? 'page' : undefined}
                 className={`tap-target flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-brand-primary text-white shadow-[var(--shadow-soft)]'
-                    : 'text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink-light dark:hover:text-ink-dark'
+                    ? "bg-brand-primary text-white shadow-[var(--shadow-soft)]"
+                    : "text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink-light dark:hover:text-ink-dark"
                 }`}
               >
                 {item.icon}
-                <span className="truncate">{item.labelAm}</span>
+                <span className="truncate">{translateUi(item.labelAm)}</span>
               </button>
             );
           })}
@@ -228,7 +230,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
       </div>
 
       <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 p-4 space-y-3">
-        <PWAInstallButton />
+        <div className="lg:hidden">
+          <LanguageSwitcher className="justify-start" />
+        </div>
 
         {currentAccount ? (
           <>
@@ -238,8 +242,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               aria-current={activeSection === 'profile' ? 'page' : undefined}
               className={`w-full text-left rounded-[var(--radius-control)] border p-3.5 transition-colors cursor-pointer group ${
                 activeSection === 'profile'
-                  ? 'border-brand-primary bg-brand-primary-soft dark:bg-brand-primary/20'
-                  : 'border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark hover:border-brand-primary/40'
+                  ? "border-brand-primary bg-brand-primary-soft dark:bg-brand-primary/20"
+                  : "border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark hover:border-brand-primary/40"
               }`}
             >
               <div className="flex items-center gap-3">
@@ -260,7 +264,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                   </p>
                   <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-primary-soft dark:bg-brand-primary/20 px-2 py-0.5 text-[10px] font-semibold text-brand-primary dark:text-brand-primary-light">
                     <ShieldCheck className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{roleLabelAm}</span>
+                    <span className="truncate">{translateUi(roleLabelAm)}</span>
                   </span>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-primary transition-colors" />
@@ -276,7 +280,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               className="tap-target flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark px-3 py-2.5 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>ውጣ</span>
+              <span>{translateUi("ውጣ")}</span>
             </button>
           </>
         ) : (
@@ -289,7 +293,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             className="tap-target flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-3 py-3 text-xs font-semibold text-white shadow-[var(--shadow-soft)] hover:bg-brand-primary-hover transition-colors cursor-pointer"
           >
             <LogIn className="h-3.5 w-3.5" />
-            <span>ግባ</span>
+            <span>{translateUi("ግባ")}</span>
           </button>
         )}
       </div>
@@ -317,7 +321,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               className="tap-target absolute top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
-              aria-label="ዝጋ"
+              aria-label={translateUi("ዝጋ")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -333,7 +337,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="tap-target inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden cursor-pointer"
-              aria-label="ሜኑ ክፈት"
+              aria-label={translateUi("ሜኑ ክፈት")}
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -342,35 +346,35 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 type="button"
                 onClick={onGoBack}
                 className="tap-target inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                aria-label="ወደ ኋላ ተመለስ"
+                aria-label={translateUi("ወደ ኋላ ተመለስ")}
               >
                 <ArrowLeft className="h-3.5 w-3.5 text-brand-primary dark:text-brand-primary-light" />
-                <span className="hidden sm:inline">ተመለስ</span>
+                <span className="hidden sm:inline">{translateUi("ተመለስ")}</span>
               </button>
             )}
             <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2.5">
               <span className="font-display text-sm font-bold text-ink-light dark:text-ink-dark truncate sm:text-base">
-                {currentNav?.labelAm ?? 'የጋራ ገጽ'}
+                {currentNav ? translateUi(currentNav.labelAm) : translateUi('የጋራ ገጽ')}
               </span>
               {currentAccount && (
                 <span className="inline-flex max-w-[62vw] sm:max-w-[220px] items-center gap-1.5 rounded-full border border-brand-primary/20 bg-brand-primary-soft dark:bg-brand-primary/15 dark:border-brand-primary/30 px-2 py-0.5 text-[10px] font-semibold text-brand-primary dark:text-brand-primary-light sm:px-2.5 sm:py-1 sm:text-[11px]">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                  <span className="truncate">{roleLabelAm}</span>
+                  <span className="truncate">{translateUi(roleLabelAm)}</span>
                 </span>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="lg:hidden">
-              <PWAInstallButton compact />
+            <div className="hidden md:block">
+              <LanguageSwitcher compact />
             </div>
 
             <button
               type="button"
               onClick={toggleTheme}
               className="tap-target inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              aria-label={theme === 'dark' ? 'ብርሃናማ ገጽታ' : 'ጨለማ ገጽታ'}
+              aria-label={theme === 'dark' ? translateUi("ብርሃናማ ገጽታ") : translateUi("ጨለማ ገጽታ")}
             >
               {theme === 'dark' ? (
                 <Sun className="h-4 w-4" />
@@ -386,10 +390,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 aria-current={activeSection === 'profile' ? 'page' : undefined}
                 className={`tap-target inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   activeSection === 'profile'
-                    ? 'border-brand-primary bg-brand-primary text-white'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? "border-brand-primary bg-brand-primary text-white"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
-                title="የግል መገለጫ"
+                title={translateUi("የግል መገለጫ")}
               >
                 {currentAccount.avatarUrl ? (
                   <img
@@ -401,8 +405,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                   <span
                     className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
                       activeSection === 'profile'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-brand-primary text-white'
+                        ? "bg-white/20 text-white"
+                        : "bg-brand-primary text-white"
                     }`}
                   >
                     {currentAccount.fullNameAm.trim().slice(0, 2)}
@@ -419,7 +423,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 className="tap-target inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2.5 text-xs font-semibold text-white shadow-[var(--shadow-soft)] hover:bg-brand-primary-hover transition-colors whitespace-nowrap cursor-pointer"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                <span>ግባ</span>
+                <span>{translateUi("ግባ")}</span>
               </button>
             )}
           </div>

@@ -2,13 +2,21 @@
 dist/
 build/
 coverage/
-data/
-archive/
+/data/
+/uploads/
+/archive/
 .aistudio/
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.log
 .env*
 !.env.example
+
+# Local-only seed datasets contain personal records and must be provisioned outside Git.
+/src/data/form4MasterRows.ts
+/src/data/realUnionRoster.ts
+/src/data/hibretSeedData.ts
 
 # temp scratch scripts
 tmp_*.cjs

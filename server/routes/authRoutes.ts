@@ -1,5 +1,10 @@
 import { Router } from 'express';
 import { HIBRET_FAMILIES_META, HIBRET_SECTORS_META } from '../../src/data/hibretSeedData.ts';
+import {
+  ensureLoginTargetAccounts,
+  findLoginTarget,
+  findLoginTargetByAccountId,
+} from '../authTargets.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { requireAuth } from '../middleware.ts';
 import {
@@ -8,6 +13,7 @@ import {
   isSupervisorRole,
   sanitizeAccount,
   verifyPassword,
+  verifyPasswordAsync,
 } from '../security.ts';
 import { loadDatabase, mutateDatabase } from '../store.ts';
 import type {
@@ -106,6 +112,23 @@ function isPasswordTaken(
   );
 }
 
+async function isPasswordTakenAsync(
+  db: ReturnType<typeof loadDatabase>,
+  password: string,
+  excludeAccountId?: string
+): Promise<boolean> {
+  for (const account of db.accounts) {
+    if (
+      account.id !== excludeAccountId &&
+      account.passwordHash &&
+      (await verifyPasswordAsync(password, account.passwordHash))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // One-time first-run Chairperson password claim when CHAIRPERSON_PASSCODE is unset
 authRoutes.post('/bootstrap-chair', async (req, res) => {
   if (process.env.CHAIRPERSON_PASSCODE?.trim()) {
@@ -164,28 +187,70 @@ authRoutes.post('/bootstrap-chair', async (req, res) => {
 });
 
 // Strict Login Gateway: verifies BOTH individual password AND strict role/sector/committee/family match
-authRoutes.post('/login', (req, res) => {
+authRoutes.post('/login', async (req, res) => {
   const body = (req.body ?? {}) as {
     accountId?: unknown;
     password?: unknown;
+    targetType?: unknown;
+    targetKey?: unknown;
     expectedRole?: unknown;
     expectedSectorId?: unknown;
     expectedCommitteeId?: unknown;
     expectedFamilyId?: unknown;
   };
 
-  const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
+  let accountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
   const password = typeof body.password === 'string' ? body.password.trim() : '';
+  const requestedTargetType =
+    typeof body.targetType === 'string' ? body.targetType.trim() : '';
+  const requestedTargetKey =
+    typeof body.targetKey === 'string' ? body.targetKey.trim() : '';
 
-  if (!accountId || !password) {
+  if (!password) {
     res.status(400).json({
       error: 'እባክዎ መለያዎን ይምረጡ እና የግል የይለፍ ቃልዎን ያስገቡ።',
     });
     return;
   }
 
-  const db = loadDatabase();
-  const target = db.accounts.find((a) => a.id === accountId);
+  const hasTargetPair = Boolean(requestedTargetType && requestedTargetKey);
+  const targetDescriptor = hasTargetPair
+    ? findLoginTarget(requestedTargetType, requestedTargetKey)
+    : findLoginTargetByAccountId(accountId);
+
+  if (hasTargetPair && !targetDescriptor) {
+    res.status(400).json({
+      error: 'የተመረጠው የመግቢያ ዒላማ ትክክል አይደለም።',
+    });
+    return;
+  }
+
+  if (targetDescriptor) {
+    if (accountId && accountId !== targetDescriptor.accountId) {
+      res.status(403).json({
+        error: 'የመረጡት መለያ ከተመረጠው የመግቢያ ዒላማ ጋር አይዛመድም።',
+      });
+      return;
+    }
+    accountId = targetDescriptor.accountId;
+  }
+
+  if (!accountId) {
+    res.status(400).json({
+      error: 'እባክዎ መለያዎን ይምረጡ እና የግል የይለፍ ቃልዎን ያስገቡ።',
+    });
+    return;
+  }
+
+  let db = loadDatabase();
+  let target = db.accounts.find((a) => a.id === accountId);
+  if (!target && targetDescriptor) {
+    await mutateDatabase((mutableDb) => {
+      ensureLoginTargetAccounts(mutableDb);
+    });
+    db = loadDatabase();
+    target = db.accounts.find((a) => a.id === accountId);
+  }
   if (!target) {
     res.status(401).json({
       error: 'የተመረጠው መለያ አልተገኘም።',
@@ -193,15 +258,32 @@ authRoutes.post('/login', (req, res) => {
     return;
   }
 
+  // The target descriptor is authoritative for canonical login targets. Legacy
+  // callers that only send accountId still use their explicit expectations.
+  const expectedRole =
+    targetDescriptor?.expectedRole ??
+    (typeof body.expectedRole === 'string' ? body.expectedRole.trim() : '');
+  const expectedSectorId =
+    targetDescriptor?.expectedSectorId ??
+    (typeof body.expectedSectorId === 'string' && body.expectedSectorId
+      ? body.expectedSectorId
+      : undefined);
+  const expectedCommitteeId =
+    typeof body.expectedCommitteeId === 'string' && body.expectedCommitteeId
+      ? body.expectedCommitteeId
+      : undefined;
+  const expectedFamilyId =
+    targetDescriptor?.expectedFamilyId ?? body.expectedFamilyId;
+
   // Strict Role / Sector / Committee / Family matching (mandatory on login)
-  if (typeof body.expectedRole !== 'string' || !body.expectedRole.trim()) {
+  if (!expectedRole) {
     res.status(400).json({
       error: 'እባክዎ የሚገቡበትን የኃላፊነት ክፍል ይምረጡ።',
     });
     return;
   }
 
-  if (body.expectedRole === 'LEADERSHIP') {
+  if (expectedRole === 'LEADERSHIP') {
     if (
       target.role !== 'CHAIRPERSON' &&
       target.role !== 'VICE_CHAIRPERSON'
@@ -211,7 +293,7 @@ authRoutes.post('/login', (req, res) => {
       });
       return;
     }
-  } else if (target.role !== body.expectedRole) {
+  } else if (target.role !== expectedRole) {
     res.status(403).json({
       error: 'የመረጡት መለያ ከተመረጠው የኃላፊነት ክፍል ጋር አይዛመድም።',
     });
@@ -220,10 +302,7 @@ authRoutes.post('/login', (req, res) => {
 
   // A sector or family login must name its own sector/family, so the shared
   // code can never be re-used to open a different sector or family.
-  if (
-    target.role === 'COORDINATOR' &&
-    (typeof body.expectedSectorId !== 'string' || !body.expectedSectorId)
-  ) {
+  if (target.role === 'COORDINATOR' && !expectedSectorId) {
     res.status(400).json({
       error: 'እባክዎ የሚገቡበትን ዘርፍ ይምረጡ።',
     });
@@ -232,9 +311,9 @@ authRoutes.post('/login', (req, res) => {
 
   if (
     target.role === 'FAMILY_CHAIR' &&
-    (body.expectedFamilyId === undefined ||
-      body.expectedFamilyId === null ||
-      body.expectedFamilyId === '')
+    (expectedFamilyId === undefined ||
+      expectedFamilyId === null ||
+      expectedFamilyId === '')
   ) {
     res.status(400).json({
       error: 'እባክዎ የሚገቡበትን ቤተሰብ ይምረጡ።',
@@ -242,34 +321,22 @@ authRoutes.post('/login', (req, res) => {
     return;
   }
 
-  if (
-    typeof body.expectedSectorId === 'string' &&
-    body.expectedSectorId &&
-    target.sectorId !== body.expectedSectorId
-  ) {
+  if (expectedSectorId && target.sectorId !== expectedSectorId) {
     res.status(403).json({
       error: 'የመረጡት መለያ ከተመረጠው ዘርፍ ጋር አይዛመድም።',
     });
     return;
   }
 
-  if (
-    typeof body.expectedCommitteeId === 'string' &&
-    body.expectedCommitteeId &&
-    target.committeeId !== body.expectedCommitteeId
-  ) {
+  if (expectedCommitteeId && target.committeeId !== expectedCommitteeId) {
     res.status(403).json({
       error: 'የመረጡት መለያ ከተመረጠው የዜና ኮሚቴ ጋር አይዛመድም።',
     });
     return;
   }
 
-  if (
-    body.expectedFamilyId !== undefined &&
-    body.expectedFamilyId !== null &&
-    body.expectedFamilyId !== ''
-  ) {
-    const famId = Number(body.expectedFamilyId);
+  if (expectedFamilyId !== undefined && expectedFamilyId !== null && expectedFamilyId !== '') {
+    const famId = Number(expectedFamilyId);
     if (target.familyId !== famId) {
       res.status(403).json({
         error: 'የመረጡት መለያ ከተመረጠው ቤተሰብ ጋር አይዛመድም።',
@@ -278,9 +345,12 @@ authRoutes.post('/login', (req, res) => {
     }
   }
 
-  const matchesAnotherAccount = isPasswordTaken(db, password, target.id);
-
   if (!target.passwordHash) {
+    const matchesAnotherAccount = await isPasswordTakenAsync(
+      db,
+      password,
+      target.id
+    );
     if (matchesAnotherAccount) {
       res.status(403).json({
         error: 'ያስገቡት የመግቢያ ኮድ ለተመረጠው ኃላፊነት፣ ዘርፍ ወይም ቤተሰብ አይደለም፤ እባክዎ የራስዎን ትክክለኛ ኮድ ያስገቡ።',
@@ -296,7 +366,12 @@ authRoutes.post('/login', (req, res) => {
     return;
   }
 
-  if (!verifyPassword(password, target.passwordHash)) {
+  if (!(await verifyPasswordAsync(password, target.passwordHash))) {
+    const matchesAnotherAccount = await isPasswordTakenAsync(
+      db,
+      password,
+      target.id
+    );
     if (matchesAnotherAccount) {
       res.status(403).json({
         error: 'ያስገቡት የመግቢያ ኮድ ለተመረጠው ኃላፊነት፣ ዘርፍ ወይም ቤተሰብ አይደለም፤ የሌላ ክፍል ኮድ ስለሆነ መግባት አይችሉም።',

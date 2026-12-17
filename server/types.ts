@@ -219,8 +219,7 @@ export interface PortalDatabase {
     form1: Array<Record<string, unknown>>;
     form2: Array<Record<string, unknown>>;
     form3: Array<Record<string, unknown>>;
-    form4A: Array<Record<string, unknown>>;
-    form4B: Array<Record<string, unknown>>;
+    form4: Array<Record<string, unknown>>;
     form5: Array<Record<string, unknown>>;
     form6: Array<Record<string, unknown>>;
     form7: Array<Record<string, unknown>>;

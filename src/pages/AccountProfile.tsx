@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
@@ -30,7 +31,7 @@ import {
   HIBRET_FAMILIES_META,
   HIBRET_NEWS_COMMITTEES_META,
   HIBRET_SECTORS_META,
-} from '../data/hibretSeedData';
+} from '../data/hibretUiMetadata';
 import type {
   CoordinatorSectorId,
   FamilyId,
@@ -125,6 +126,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
   onNavigate,
   onOpenAuth,
 }) => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     accounts,
@@ -374,10 +376,10 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         <UserIcon className="mx-auto h-10 w-10 text-brand-primary" />
         <div className="space-y-1">
           <h1 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
-            የግል መገለጫ
+            {translateUi("የግል መገለጫ")}
           </h1>
           <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            መገለጫዎን ለማስተዳደር እና የግል የይለፍ ቃልዎን ለመቀየር እባክዎ መጀመሪያ ይግቡ።
+            {translateUi("መገለጫዎን ለማስተዳደር እና የግል የይለፍ ቃልዎን ለመቀየር እባክዎ መጀመሪያ ይግቡ።")}
           </p>
         </div>
         {onOpenAuth && (
@@ -387,7 +389,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
           >
             <LogIn className="h-4 w-4" />
-            <span>ግባ</span>
+            <span>{translateUi("ግባ")}</span>
           </button>
         )}
       </div>
@@ -517,7 +519,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       setProfileSavedMsg('የመለያ መገለጫዎ በአገልጋዩ ላይ በተሳካ ሁኔታ ተቀምጧል።');
     } catch (err) {
       setProfileErrorMsg(
-        err instanceof Error ? err.message : 'መገለጫውን ማስቀመጥ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("መገለጫውን ማስቀመጥ አልተቻለም።")
       );
     }
   };
@@ -650,14 +652,14 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink-light dark:text-ink-dark">
-            የግል መገለጫ እና የመለያ ቅንብር
+            {translateUi("የግል መገለጫ እና የመለያ ቅንብር")}
           </h1>
           <p className="mt-0.5 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            የግል መረጃዎን፣ የመገለጫ ፎቶዎን፣ የዕቅድ ማስታወሻዎን እና የግል የይለፍ ቃልዎን ያስተዳድሩ።
+            {translateUi("የግል መረጃዎን፣ የመገለጫ ፎቶዎን፣ የዕቅድ ማስታወሻዎን እና የግል የይለፍ ቃልዎን ያስተዳድሩ።")}
           </p>
         </div>
         <div className="text-xs font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-          የተመዘገበበት ቀን፦{' '}
+          {translateUi("የተመዘገበበት ቀን፦")}{' '}
           <span className="font-bold text-ink-light dark:text-ink-dark">
             {currentAccount.createdAt}
           </span>
@@ -711,7 +713,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
               <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
                 {isSupervisor
-                  ? 'የመዳረሻ ወሰን፦ ሙሉ የሕብረቱ እይታ (ዋና ሕብረት፣ 3ቱ ዘርፎች፣ 3ቱ የዜና ኮሚቴዎች፣ 4ቱ ቤተሰቦች እና ማጽደቂያ)'
+                  ? translateUi("የመዳረሻ ወሰን፦ ሙሉ የሕብረቱ እይታ (ዋና ሕብረት፣ 3ቱ ዘርፎች፣ 3ቱ የዜና ኮሚቴዎች፣ 4ቱ ቤተሰቦች እና ማጽደቂያ)")
                   : currentAccount.role === 'COORDINATOR'
                     ? `የመዳረሻ ወሰን፦ ${assignedSector?.nameAm ?? 'የተመደበ ዘርፍ'} እና ተያያዥ የዜና ኮሚቴ`
                     : isNewsCommittee
@@ -738,7 +740,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5 text-brand-primary dark:text-brand-primary-light" />
-                <span>ፎቶ ጫን</span>
+                <span>{translateUi("ፎቶ ጫን")}</span>
               </button>
               <button
                 type="button"
@@ -746,7 +748,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 px-3 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary/15 dark:hover:bg-brand-primary/30 transition-colors cursor-pointer"
               >
                 <Camera className="h-3.5 w-3.5" />
-                <span>በካሜራ አንሳ</span>
+                <span>{translateUi("በካሜራ አንሳ")}</span>
               </button>
               {avatarUrl && (
                 <button
@@ -755,7 +757,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>አንሳ</span>
+                  <span>{translateUi("አንሳ")}</span>
                 </button>
               )}
             </div>
@@ -776,10 +778,10 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <UserIcon className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
               <div>
                 <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  የግል እና የሕብረት መረጃ
+                  {translateUi("የግል እና የሕብረት መረጃ")}
                 </h2>
                 <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  ስምዎን፣ የመገኛ ስልክዎን እና የግል የሕብረት ዕቅድዎን ማዘመን ይችላሉ።
+                  {translateUi("ስምዎን፣ የመገኛ ስልክዎን እና የግል የሕብረት ዕቅድዎን ማዘመን ይችላሉ።")}
                 </p>
               </div>
             </div>
@@ -809,7 +811,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                    ሙሉ ስም (ከነአያት)
+                    {translateUi("ሙሉ ስም (ከነአያት)")}
                   </label>
                   <input
                     type="text"
@@ -821,7 +823,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                    ስልክ ቁጥር
+                    {translateUi("ስልክ ቁጥር")}
                   </label>
                   <input
                     type="text"
@@ -835,7 +837,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                  የሥራ / የድርጅት ኃላፊነት
+                  {translateUi("የሥራ / የድርጅት ኃላፊነት")}
                 </label>
                 <input
                   type="text"
@@ -847,27 +849,27 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                  የግል የሕብረት ዕቅድና ማስታወሻ
+                  {translateUi("የግል የሕብረት ዕቅድና ማስታወሻ")}
                 </label>
                 <textarea
                   rows={3}
                   value={personalPlan}
                   onChange={(e) => setPersonalPlan(e.target.value)}
-                  placeholder="በቤተሰብና በዘርፍ እንቅስቃሴዎች ላይ የግል የትኩረት ዕቅድዎን ይጻፉ..."
+                  placeholder={translateUi("በቤተሰብና በዘርፍ እንቅስቃሴዎች ላይ የግል የትኩረት ዕቅድዎን ይጻፉ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div className="flex flex-col gap-3 border-t border-slate-200 dark:border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  ሁሉም ለውጦች በራሱ አገልጋይ ላይ በአስተማማኝ ሁኔታ ይቀመጣሉ።
+                  {translateUi("ሁሉም ለውጦች በራሱ አገልጋይ ላይ በአስተማማኝ ሁኔታ ይቀመጣሉ።")}
                 </p>
                 <button
                   type="submit"
                   className="inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover transition-colors cursor-pointer shrink-0"
                 >
                   <Save className="h-4 w-4" />
-                  <span>ለውጦችን አስቀምጥ</span>
+                  <span>{translateUi("ለውጦችን አስቀምጥ")}</span>
                 </button>
               </div>
             </form>
@@ -879,10 +881,10 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <KeyRound className="h-5 w-5 text-brand-rose dark:text-brand-rose-light" />
               <div>
                 <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  የመለያ ደህንነት — የግል የይለፍ ቃል መቀየሪያ
+                  {translateUi("የመለያ ደህንነት — የግል የይለፍ ቃል መቀየሪያ")}
                 </h2>
                 <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  ቢያንስ 4 ቁምፊዎች ያለው የግል የይለፍ ቃል ይጠቀሙ።
+                  {translateUi("ቢያንስ 4 ቁምፊዎች ያለው የግል የይለፍ ቃል ይጠቀሙ።")}
                 </p>
               </div>
             </div>
@@ -896,7 +898,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   role="alert"
                   className="rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300"
                 >
-                  {pinError}
+                  {translateUi(pinError)}
                 </div>
               )}
               {pinSuccess && (
@@ -905,18 +907,18 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   className="flex items-center gap-2 rounded-[var(--radius-control)] border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{pinSuccess}</span>
+                  <span>{translateUi(pinSuccess)}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                    የአሁኑ የይለፍ ቃል
+                    {translateUi("የአሁኑ የይለፍ ቃል")}
                   </label>
                   <div className="relative">
                     <input
-                      type={showCurrentPin ? 'text' : 'password'}
+                      type={showCurrentPin ? "text" : "password"}
                       required
                       value={currentPin}
                       onChange={(e) => setCurrentPin(e.target.value)}
@@ -926,7 +928,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       type="button"
                       onClick={() => setShowCurrentPin((v) => !v)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      aria-label="የይለፍ ቃል አሳይ"
+                      aria-label={translateUi("የይለፍ ቃል አሳይ")}
                     >
                       {showCurrentPin ? (
                         <EyeOff className="h-4 w-4" />
@@ -939,11 +941,11 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                    አዲስ የይለፍ ቃል
+                    {translateUi("አዲስ የይለፍ ቃል")}
                   </label>
                   <div className="relative">
                     <input
-                      type={showNewPin ? 'text' : 'password'}
+                      type={showNewPin ? "text" : "password"}
                       required
                       minLength={4}
                       value={newPin}
@@ -954,7 +956,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       type="button"
                       onClick={() => setShowNewPin((v) => !v)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      aria-label="የይለፍ ቃል አሳይ"
+                      aria-label={translateUi("የይለፍ ቃል አሳይ")}
                     >
                       {showNewPin ? (
                         <EyeOff className="h-4 w-4" />
@@ -967,11 +969,11 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                    አዲሱን ያረጋግጡ
+                    {translateUi("አዲሱን ያረጋግጡ")}
                   </label>
                   <div className="relative">
                     <input
-                      type={showConfirmPin ? 'text' : 'password'}
+                      type={showConfirmPin ? "text" : "password"}
                       required
                       minLength={4}
                       value={confirmPin}
@@ -982,7 +984,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       type="button"
                       onClick={() => setShowConfirmPin((v) => !v)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      aria-label="የይለፍ ቃል አሳይ"
+                      aria-label={translateUi("የይለፍ ቃል አሳይ")}
                     >
                       {showConfirmPin ? (
                         <EyeOff className="h-4 w-4" />
@@ -1000,7 +1002,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-brand-primary bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-brand-primary/20 transition-colors cursor-pointer"
                 >
                   <KeyRound className="h-4 w-4" />
-                  <span>የግል የይለፍ ቃል አዘምን</span>
+                  <span>{translateUi("የግል የይለፍ ቃል አዘምን")}</span>
                 </button>
               </div>
             </form>
@@ -1015,13 +1017,13 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   <div>
                     <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
                       {hasDocsVaultPassword
-                        ? 'የሰነዶች ማህደር መክፈቻ የይለፍ ቃል (ለሰብሳቢና ምክትል ሰብሳቢ)'
-                        : 'የሰነዶች ማህደር መክፈቻ የይለፍ ቃል ማዘጋጃ'}
+                        ? translateUi("የሰነዶች ማህደር መክፈቻ የይለፍ ቃል (ለሰብሳቢና ምክትል ሰብሳቢ)")
+                        : translateUi("የሰነዶች ማህደር መክፈቻ የይለፍ ቃል ማዘጋጃ")}
                     </h2>
                     <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
                       {hasDocsVaultPassword
-                        ? 'ወደ ሕብረቱ ሰነዶች ማህደር መግቢያ የይለፍ ቃልን እዚህ መቀየር ይችላሉ።'
-                        : 'ገና የሰነዶች ማህደር የይለፍ ቃል ስላልተዘጋጀ እዚህ መጀመሪያ ያዘጋጁ።'}
+                        ? translateUi("ወደ ሕብረቱ ሰነዶች ማህደር መግቢያ የይለፍ ቃልን እዚህ መቀየር ይችላሉ።")
+                        : translateUi("ገና የሰነዶች ማህደር የይለፍ ቃል ስላልተዘጋጀ እዚህ መጀመሪያ ያዘጋጁ።")}
                     </p>
                   </div>
                 </div>
@@ -1035,7 +1037,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       role="alert"
                       className="rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300"
                     >
-                      {vaultPwdError}
+                      {translateUi(vaultPwdError)}
                     </div>
                   )}
                   {vaultPwdSuccess && (
@@ -1044,23 +1046,23 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       className="flex items-center gap-2 rounded-[var(--radius-control)] border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>{vaultPwdSuccess}</span>
+                      <span>{translateUi(vaultPwdSuccess)}</span>
                     </div>
                   )}
 
                   <div
                     className={`grid grid-cols-1 gap-4 ${
-                      hasDocsVaultPassword ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                      hasDocsVaultPassword ? "sm:grid-cols-3" : "sm:grid-cols-2"
                     }`}
                   >
                     {hasDocsVaultPassword && (
                       <div>
                         <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                          የአሁኑ የሰነዶች ማህደር የይለፍ ቃል
+                          {translateUi("የአሁኑ የሰነዶች ማህደር የይለፍ ቃል")}
                         </label>
                         <div className="relative">
                           <input
-                            type={showVaultCurrPwd ? 'text' : 'password'}
+                            type={showVaultCurrPwd ? "text" : "password"}
                             required
                             value={vaultCurrPwd}
                             onChange={(e) => setVaultCurrPwd(e.target.value)}
@@ -1070,7 +1072,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                             type="button"
                             onClick={() => setShowVaultCurrPwd((v) => !v)}
                             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                            aria-label="የይለፍ ቃል አሳይ"
+                            aria-label={translateUi("የይለፍ ቃል አሳይ")}
                           >
                             {showVaultCurrPwd ? (
                               <EyeOff className="h-4 w-4" />
@@ -1085,12 +1087,12 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     <div>
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
                         {hasDocsVaultPassword
-                          ? 'አዲስ የሰነዶች ማህደር የይለፍ ቃል'
-                          : 'የሰነዶች ማህደር የይለፍ ቃል (ቢያንስ 4 ቁምፊ)'}
+                          ? translateUi("አዲስ የሰነዶች ማህደር የይለፍ ቃል")
+                          : translateUi("የሰነዶች ማህደር የይለፍ ቃል (ቢያንስ 4 ቁምፊ)")}
                       </label>
                       <div className="relative">
                         <input
-                          type={showVaultNewPwd ? 'text' : 'password'}
+                          type={showVaultNewPwd ? "text" : "password"}
                           required
                           minLength={4}
                           value={vaultNewPwd}
@@ -1101,7 +1103,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                           type="button"
                           onClick={() => setShowVaultNewPwd((v) => !v)}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                          aria-label="የይለፍ ቃል አሳይ"
+                          aria-label={translateUi("የይለፍ ቃል አሳይ")}
                         >
                           {showVaultNewPwd ? (
                             <EyeOff className="h-4 w-4" />
@@ -1114,7 +1116,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
                     <div>
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark mb-1.5">
-                        የይለፍ ቃሉን ያረጋግጡ
+                        {translateUi("የይለፍ ቃሉን ያረጋግጡ")}
                       </label>
                       <input
                         type="password"
@@ -1135,8 +1137,8 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       <Lock className="h-4 w-4" />
                       <span>
                         {hasDocsVaultPassword
-                          ? 'የሰነዶች የይለፍ ቃል አዘምን'
-                          : 'የሰነዶች የይለፍ ቃል አዘጋጅ'}
+                          ? translateUi("የሰነዶች የይለፍ ቃል አዘምን")
+                          : translateUi("የሰነዶች የይለፍ ቃል አዘጋጅ")}
                       </span>
                     </button>
                   </div>
@@ -1150,10 +1152,10 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     <Users className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
                     <div>
                       <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                        የአመራር እና የመለያዎች አስተዳደር
+                        {translateUi("የአመራር እና የመለያዎች አስተዳደር")}
                       </h2>
                       <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                        አንድ የይለፍ ቃል ለአንድ ሰው ብቻ — ለእያንዳንዱ ሰው ስም፣ ሚና እና የግል የይለፍ ቃል እዚህ ያስተዳድሩ።
+                        {translateUi("አንድ የይለፍ ቃል ለአንድ ሰው ብቻ — ለእያንዳንዱ ሰው ስም፣ ሚና እና የግል የይለፍ ቃል እዚህ ያስተዳድሩ።")}
                       </p>
                     </div>
                   </div>
@@ -1166,7 +1168,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     className="inline-flex items-center gap-1.5 self-start rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
-                    <span>አዲስ መለያ ፍጠር</span>
+                    <span>{translateUi("አዲስ መለያ ፍጠር")}</span>
                   </button>
                 </div>
 
@@ -1175,7 +1177,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     role="alert"
                     className="rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300"
                   >
-                    {accMgmtErr}
+                    {translateUi(accMgmtErr)}
                   </div>
                 )}
                 {accMgmtMsg && (
@@ -1184,7 +1186,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     className="flex items-center gap-2 rounded-[var(--radius-control)] border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200"
                   >
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{accMgmtMsg}</span>
+                    <span>{translateUi(accMgmtMsg)}</span>
                   </div>
                 )}
 
@@ -1195,7 +1197,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       type="text"
                       value={accSearch}
                       onChange={(e) => setAccSearch(e.target.value)}
-                      placeholder="መለያ በስም ወይም በሚና ፈልግ..."
+                      placeholder={translateUi("መለያ በስም ወይም በሚና ፈልግ...")}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-3 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                     />
                   </div>
@@ -1206,12 +1208,12 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     }
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-3 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                   >
-                    <option value="ALL">ሁሉም መለያዎች ({accounts.length})</option>
-                    <option value="CHAIRPERSON">ዋና ሰብሳቢ</option>
-                    <option value="VICE_CHAIRPERSON">ምክትል ሰብሳቢ</option>
-                    <option value="COORDINATOR">የዘርፍ መለያዎች</option>
-                    <option value="FAMILY_CHAIR">የቤተሰብ ሰብሳቢዎች</option>
-                    <option value="MEMBER">የሕብረት አባላት</option>
+                    <option value="ALL">{translateUi("ሁሉም መለያዎች (")}{accounts.length})</option>
+                    <option value="CHAIRPERSON">{translateUi("ዋና ሰብሳቢ")}</option>
+                    <option value="VICE_CHAIRPERSON">{translateUi("ምክትል ሰብሳቢ")}</option>
+                    <option value="COORDINATOR">{translateUi("የዘርፍ መለያዎች")}</option>
+                    <option value="FAMILY_CHAIR">{translateUi("የቤተሰብ ሰብሳቢዎች")}</option>
+                    <option value="MEMBER">{translateUi("የሕብረት አባላት")}</option>
                   </select>
                 </div>
 
@@ -1219,11 +1221,11 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                       <tr>
-                        <th className="px-3 py-2.5 font-semibold">ሙሉ ስም</th>
-                        <th className="px-3 py-2.5 font-semibold">የተመደበ ሚና</th>
-                        <th className="px-3 py-2.5 font-semibold">የይለፍ ቃል</th>
+                        <th className="px-3 py-2.5 font-semibold">{translateUi("ሙሉ ስም")}</th>
+                        <th className="px-3 py-2.5 font-semibold">{translateUi("የተመደበ ሚና")}</th>
+                        <th className="px-3 py-2.5 font-semibold">{translateUi("የይለፍ ቃል")}</th>
                         <th className="px-3 py-2.5 font-semibold text-right">
-                          እርምጃ
+                          {translateUi("እርምጃ")}
                         </th>
                       </tr>
                     </thead>
@@ -1254,11 +1256,11 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             {acc.hasPassword ? (
                               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                ✓ ተዘጋጅቷል
+                                {translateUi("✓ ተዘጋጅቷል")}
                               </span>
                             ) : (
                               <span className="font-semibold text-amber-700 dark:text-amber-400">
-                                ያልተዘጋጀ
+                                {translateUi("ያልተዘጋጀ")}
                               </span>
                             )}
                           </td>
@@ -1269,7 +1271,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                               className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             >
                               <Edit3 className="h-3 w-3 text-brand-primary" />
-                              <span>አስተካክል / የይለፍ ቃል ስጥ</span>
+                              <span>{translateUi("አስተካክል / የይለፍ ቃል ስጥ")}</span>
                             </button>
                             {acc.id !== currentAccount.id &&
                               acc.id !== 'acc-chair' && (
@@ -1285,7 +1287,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                                     )
                                   }
                                   className="ml-1.5 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                                  aria-label="መለያውን ሰርዝ"
+                                  aria-label={translateUi("መለያውን ሰርዝ")}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1305,7 +1307,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         <div className="space-y-6">
           <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-[var(--shadow-card)] space-y-4">
             <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark border-b border-slate-200 dark:border-slate-800 pb-3">
-              የኃላፊነት ወሰን እና ማጠቃለያ
+              {translateUi("የኃላፊነት ወሰን እና ማጠቃለያ")}
             </h2>
 
             <div className="space-y-3 text-xs">
@@ -1313,7 +1315,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-surface-light dark:bg-surface-dark p-3 border border-slate-200/70 dark:border-slate-800">
                   <span className="inline-flex items-center gap-2 text-ink-muted-light dark:text-ink-muted-dark">
                     <FileText className="h-4 w-4 text-brand-primary" />
-                    <span>በወሰንዎ ውስጥ ያሉ ሰነዶች</span>
+                    <span>{translateUi("በወሰንዎ ውስጥ ያሉ ሰነዶች")}</span>
                   </span>
                   <span className="font-mono-tabular font-bold text-ink-light dark:text-ink-dark">
                     {scopeStats.docs}
@@ -1326,10 +1328,10 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   <ClipboardList className="h-4 w-4 text-brand-accent dark:text-brand-gold" />
                   <span>
                     {currentAccount.role === 'FAMILY_CHAIR' || isMember
-                      ? 'የቤተሰብ እንቅስቃሴዎች'
+                      ? translateUi("የቤተሰብ እንቅስቃሴዎች")
                       : isNewsCommittee
-                        ? 'የዜና ኮሚቴ ማስታወሻዎች'
-                        : 'ተግባራት እና እንቅስቃሴዎች'}
+                        ? translateUi("የዜና ኮሚቴ ማስታወሻዎች")
+                        : translateUi("ተግባራት እና እንቅስቃሴዎች")}
                   </span>
                 </span>
                 <span className="font-mono-tabular font-bold text-ink-light dark:text-ink-dark">
@@ -1342,7 +1344,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 isMember) && (
                 <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-surface-light dark:bg-surface-dark p-3 border border-slate-200/70 dark:border-slate-800">
                   <span className="text-ink-muted-light dark:text-ink-muted-dark">
-                    {isMember ? 'የቤተሰቤ አባላት' : 'የሚያስተዳድሩት አባላት'}
+                    {isMember ? translateUi("የቤተሰቤ አባላት") : translateUi("የሚያስተዳድሩት አባላት")}
                   </span>
                   <span className="font-mono-tabular font-bold text-brand-primary dark:text-brand-primary-light">
                     {scopeStats.members}
@@ -1353,22 +1355,22 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               {linkedMember && (
                 <div className="rounded-[var(--radius-control)] bg-surface-light dark:bg-surface-dark border border-slate-200 dark:border-slate-800 p-3 space-y-1.5">
                   <p className="font-semibold text-ink-light dark:text-ink-dark">
-                    የግል የአባልነት መረጃ
+                    {translateUi("የግል የአባልነት መረጃ")}
                   </p>
                   <div className="flex items-center justify-between text-ink-muted-light dark:text-ink-muted-dark">
-                    <span>መለያ ኮድ</span>
+                    <span>{translateUi("መለያ ኮድ")}</span>
                     <span className="font-mono-tabular font-semibold text-ink-light dark:text-ink-dark">
                       {linkedMember.memberCode}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-ink-muted-light dark:text-ink-muted-dark">
-                    <span>ኃላፊነት</span>
+                    <span>{translateUi("ኃላፊነት")}</span>
                     <span className="font-semibold text-ink-light dark:text-ink-dark">
                       {linkedMember.orgResponsibilityAm ?? 'አባል'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-ink-muted-light dark:text-ink-muted-dark">
-                    <span>ወርሃዊ መዋጮ</span>
+                    <span>{translateUi("ወርሃዊ መዋጮ")}</span>
                     <span className="font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
                       {formatBirr(linkedMember.monthlyContributionBirr)}
                     </span>
@@ -1382,11 +1384,15 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     <MapPin className="h-3.5 w-3.5" />
                     <span>{assignedFamily.nameAm}</span>
                   </div>
-                  <p className="text-ink-muted-light dark:text-ink-muted-dark">
-                    ሳምንታዊ መድረክ፦ {assignedFamily.meetingDayAm}{' '}
-                    {assignedFamily.meetingTimeAm} ·{' '}
-                    {assignedFamily.meetingPlaceAm}
-                  </p>
+                  {(assignedFamily.meetingDayAm ||
+                    assignedFamily.meetingTimeAm ||
+                    assignedFamily.meetingPlaceAm) && (
+                    <p className="text-ink-muted-light dark:text-ink-muted-dark">
+                      {translateUi("ሳምንታዊ መድረክ፦")} {assignedFamily.meetingDayAm}{' '}
+                      {assignedFamily.meetingTimeAm} ·{' '}
+                      {assignedFamily.meetingPlaceAm}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -1422,7 +1428,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     className="flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-rose py-2.5 text-xs font-semibold text-white hover:opacity-95 transition-opacity cursor-pointer"
                   >
                     <Lock className="h-3.5 w-3.5" />
-                    <span>የሰነዶች ማህደር ክፈት (በይለፍ ቃል)</span>
+                    <span>{translateUi("የሰነዶች ማህደር ክፈት (በይለፍ ቃል)")}</span>
                   </button>
                 )}
                 {(isSupervisor ||
@@ -1434,8 +1440,8 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     className="w-full rounded-[var(--radius-control)] bg-brand-primary py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                   >
                     {isNewsCommittee
-                      ? 'ወደ የዜና ኮሚቴዬ ገጽ ሂድ'
-                      : 'ወደ ዘርፎች ማህደር ሂድ'}
+                      ? translateUi("ወደ የዜና ኮሚቴዬ ገጽ ሂድ")
+                      : translateUi("ወደ ዘርፎች ማህደር ሂድ")}
                   </button>
                 )}
                 {(isSupervisor ||
@@ -1447,8 +1453,8 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     className="w-full rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light cursor-pointer"
                   >
                     {isMember
-                      ? 'ወደ ቤተሰቤ ገጽ ሂድ'
-                      : 'ወደ ቤተሰቦች ማህደር ሂድ'}
+                      ? translateUi("ወደ ቤተሰቤ ገጽ ሂድ")
+                      : translateUi("ወደ ቤተሰቦች ማህደር ሂድ")}
                   </button>
                 )}
               </div>
@@ -1473,13 +1479,13 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark flex items-center gap-2">
                 <Plus className="h-4 w-4 text-brand-primary" />
-                <span>አዲስ መለያ እና የግል የይለፍ ቃል መፍጠሪያ</span>
+                <span>{translateUi("አዲስ መለያ እና የግል የይለፍ ቃል መፍጠሪያ")}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setCreateAccOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1490,7 +1496,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
             >
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ሙሉ ስም (ከነአያት)
+                  {translateUi("ሙሉ ስም (ከነአያት)")}
                 </label>
                 <input
                   type="text"
@@ -1503,24 +1509,24 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የኃላፊነት ሚና
+                  {translateUi("የኃላፊነት ሚና")}
                 </label>
                 <select
                   value={newAccRole}
                   onChange={(e) => setNewAccRole(e.target.value as HibretRole)}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                 >
-                  <option value="COORDINATOR">የዘርፍ መለያ</option>
-                  <option value="FAMILY_CHAIR">የቤተሰብ ሰብሳቢ</option>
-                  <option value="VICE_CHAIRPERSON">ምክትል ሰብሳቢ</option>
-                  <option value="MEMBER">የሕብረት አባል</option>
+                  <option value="COORDINATOR">{translateUi("የዘርፍ መለያ")}</option>
+                  <option value="FAMILY_CHAIR">{translateUi("የቤተሰብ ሰብሳቢ")}</option>
+                  <option value="VICE_CHAIRPERSON">{translateUi("ምክትል ሰብሳቢ")}</option>
+                  <option value="MEMBER">{translateUi("የሕብረት አባል")}</option>
                 </select>
               </div>
 
               {newAccRole === 'COORDINATOR' && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተመደበበት ዘርፍ
+                    {translateUi("የተመደበበት ዘርፍ")}
                   </label>
                   <select
                     value={newAccSectorId}
@@ -1541,7 +1547,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               {newAccRole === 'NEWS_COMMITTEE_MEMBER' && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተመደበበት የዜና ኮሚቴ
+                    {translateUi("የተመደበበት የዜና ኮሚቴ")}
                   </label>
                   <select
                     value={newAccCommitteeId}
@@ -1562,7 +1568,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               {(newAccRole === 'FAMILY_CHAIR' || newAccRole === 'MEMBER') && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተመደበበት ቤተሰብ
+                    {translateUi("የተመደበበት ቤተሰብ")}
                   </label>
                   <select
                     value={newAccFamilyId}
@@ -1583,7 +1589,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ስልክ ቁጥር (አማራጭ)
+                    {translateUi("ስልክ ቁጥር (አማራጭ)")}
                   </label>
                   <input
                     type="text"
@@ -1595,7 +1601,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የሥራ ኃላፊነት (አማራጭ)
+                    {translateUi("የሥራ ኃላፊነት (አማራጭ)")}
                   </label>
                   <input
                     type="text"
@@ -1609,7 +1615,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የግል የይለፍ ቃል (ለዚህ ሰው ብቻ — ቢያንስ 4 ቁምፊ)
+                    {translateUi("የግል የይለፍ ቃል (ለዚህ ሰው ብቻ — ቢያንስ 4 ቁምፊ)")}
                   </label>
                   <button
                     type="button"
@@ -1625,7 +1631,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     }
                     className="text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                   >
-                    ልዩ ኮድ ፍጠር
+                    {translateUi("ልዩ ኮድ ፍጠር")}
                   </button>
                 </div>
                 <input
@@ -1644,13 +1650,13 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   onClick={() => setCreateAccOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                 >
-                  መለያውን ፍጠር
+                  {translateUi("መለያውን ፍጠር")}
                 </button>
               </div>
             </form>
@@ -1673,13 +1679,13 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                መለያ ማስተካከያ እና የግል የይለፍ ቃል መስጫ
+                {translateUi("መለያ ማስተካከያ እና የግል የይለፍ ቃል መስጫ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingAcc(null)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1690,7 +1696,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
             >
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ሙሉ ስም
+                  {translateUi("ሙሉ ስም")}
                 </label>
                 <input
                   type="text"
@@ -1704,7 +1710,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               {editingAcc.role === 'COORDINATOR' && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተመደበበት ዘርፍ
+                    {translateUi("የተመደበበት ዘርፍ")}
                   </label>
                   <select
                     value={editAccSectorId}
@@ -1725,7 +1731,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               {editingAcc.role === 'NEWS_COMMITTEE_MEMBER' && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተመደበበት የዜና ኮሚቴ
+                    {translateUi("የተመደበበት የዜና ኮሚቴ")}
                   </label>
                   <select
                     value={editAccCommitteeId}
@@ -1747,7 +1753,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 editingAcc.role === 'MEMBER') && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የተመደበበት ቤተሰብ
+                    {translateUi("የተመደበበት ቤተሰብ")}
                   </label>
                   <select
                     value={editAccFamilyId}
@@ -1768,7 +1774,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ስልክ ቁጥር
+                    {translateUi("ስልክ ቁጥር")}
                   </label>
                   <input
                     type="text"
@@ -1779,7 +1785,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የሥራ ኃላፊነት
+                    {translateUi("የሥራ ኃላፊነት")}
                   </label>
                   <input
                     type="text"
@@ -1793,7 +1799,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    አዲስ የግል የይለፍ ቃል (ባዶ ከሆነ ነባሩ አይቀየርም)
+                    {translateUi("አዲስ የግል የይለፍ ቃል (ባዶ ከሆነ ነባሩ አይቀየርም)")}
                   </label>
                   <button
                     type="button"
@@ -1810,7 +1816,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     }
                     className="text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                   >
-                    ልዩ ኮድ ፍጠር
+                    {translateUi("ልዩ ኮድ ፍጠር")}
                   </button>
                 </div>
                 <input
@@ -1819,7 +1825,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   maxLength={128}
                   value={editAccPassword}
                   onChange={(e) => setEditAccPassword(e.target.value)}
-                  placeholder="የይለፍ ቃል ለመስጠት ወይም ለመቀየር..."
+                  placeholder={translateUi("የይለፍ ቃል ለመስጠት ወይም ለመቀየር...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-tabular text-ink-light dark:text-ink-dark"
                 />
                 {editAccPassword.trim() && (
@@ -1829,7 +1835,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     maxLength={128}
                     value={editAccPasswordConfirm}
                     onChange={(e) => setEditAccPasswordConfirm(e.target.value)}
-                    placeholder="አዲሱን የይለፍ ቃል እንደገና ያረጋግጡ..."
+                    placeholder={translateUi("አዲሱን የይለፍ ቃል እንደገና ያረጋግጡ...")}
                     className="mt-2 w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-tabular text-ink-light dark:text-ink-dark"
                   />
                 )}
@@ -1841,13 +1847,13 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   onClick={() => setEditingAcc(null)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                 >
-                  ለውጡን አስቀምጥ
+                  {translateUi("ለውጡን አስቀምጥ")}
                 </button>
               </div>
             </form>
@@ -1870,13 +1876,13 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                በካሜራ የመገለጫ ፎቶ አንሳ
+                {translateUi("በካሜራ የመገለጫ ፎቶ አንሳ")}
               </h3>
               <button
                 type="button"
                 onClick={closeCamera}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1903,7 +1909,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   onClick={closeCamera}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 {!cameraError && (
                   <button
@@ -1912,7 +1918,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                   >
                     <Camera className="h-3.5 w-3.5" />
-                    <span>ፎቶ አንሳ እና አስቀምጥ</span>
+                    <span>{translateUi("ፎቶ አንሳ እና አስቀምጥ")}</span>
                   </button>
                 )}
               </div>

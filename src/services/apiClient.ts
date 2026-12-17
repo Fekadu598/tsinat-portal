@@ -37,16 +37,22 @@ export async function apiFetch<T>(
 
   const text = await res.text();
   let parsed: Record<string, unknown> | null = null;
+  let invalidJson = false;
   try {
     parsed = text ? (JSON.parse(text) as Record<string, unknown>) : null;
   } catch {
-    parsed = null;
+    invalidJson = Boolean(text);
+  }
+
+  const connectionError = 'ከአገልጋዩ ጋር ግንኙነት ማድረግ አልተቻለም።';
+  if (res.ok && invalidJson) {
+    throw new Error(connectionError);
   }
 
   if (!res.ok) {
     const errMsg =
       (parsed && typeof parsed.error === 'string' && parsed.error) ||
-      'ከአገልጋዩ ጋር ግንኙነት ማድረግ አልተቻለም።';
+      connectionError;
     throw new Error(errMsg);
   }
 

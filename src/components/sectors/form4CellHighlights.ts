@@ -1,0 +1,28 @@
+export const FORM4_CELL_HIGHLIGHTS: Record<
+  string,
+  Record<number, 'pink' | 'red'>
+> = {
+  '4': { 0: 'pink' },
+  '5': { 0: 'pink' },
+  '8': { 6: 'red' },
+  '10': { 0: 'pink' },
+  '11': { 0: 'pink' },
+  '28': { 0: 'pink' },
+  '29': { 0: 'pink' },
+  '35': { 0: 'pink' },
+  '36': { 0: 'pink' },
+  '51': { 0: 'pink' },
+  '52': { 0: 'pink' },
+  '65': { 1: 'pink' },
+  '74': { 0: 'pink' },
+  '75': { 0: 'pink' },
+  '76': { 0: 'pink' },
+  '77': { 0: 'pink' },
+  '80': { 0: 'pink' },
+  '81': { 0: 'pink' },
+  '94': { 0: 'pink' },
+  '97': { 0: 'pink' },
+  '113': { 0: 'pink' },
+  '114': { 0: 'pink' },
+  '132': { 10: 'red' },
+};

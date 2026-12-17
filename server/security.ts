@@ -23,6 +23,33 @@ export function verifyPassword(plain: string, storedHash: string): boolean {
   }
 }
 
+export function verifyPasswordAsync(
+  plain: string,
+  storedHash: string
+): Promise<boolean> {
+  if (!plain || !storedHash) return Promise.resolve(false);
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') {
+    return Promise.resolve(false);
+  }
+
+  const [, salt, expectedHex] = parts;
+  return new Promise((resolve) => {
+    crypto.scrypt(plain, salt, 64, (error, derived) => {
+      if (error) {
+        resolve(false);
+        return;
+      }
+
+      const expected = Buffer.from(expectedHex, 'hex');
+      resolve(
+        derived.length === expected.length &&
+          crypto.timingSafeEqual(derived, expected)
+      );
+    });
+  });
+}
+
 export interface SessionTokenPayload {
   sub: string;
   iat: number;

@@ -1,3 +1,4 @@
+import { useI18n } from './i18n/I18nContext';
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { MainLayout } from './components/layout/MainLayout';
@@ -24,11 +25,14 @@ const SectorsPage = lazy(() =>
   import('./pages/SectorsPage').then((m) => ({ default: m.SectorsPage }))
 );
 
-const PageLoadingFallback: React.FC = () => (
-  <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark">
-    ገጹ በመጫን ላይ ነው...
-  </div>
-);
+const PageLoadingFallback: React.FC = () => {
+  const { t: translateUi } = useI18n();
+  return (
+    <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark">
+      {translateUi("ገጹ በመጫን ላይ ነው...")}
+    </div>
+  );
+};
 
 const PortalShell: React.FC = () => {
   const { currentAccount, isSupervisor } = useApp();

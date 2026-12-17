@@ -3,6 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        var savedLanguage = window.localStorage.getItem('tsinat_portal_language_v1');
+        if (savedLanguage === 'am' || savedLanguage === 'om' || savedLanguage === 'en') {
+          document.documentElement.lang = savedLanguage;
+        }
+      } catch (_) {}
+    </script>
     <title>የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል</title>
     <meta name="theme-color" content="#2b5ea8" />
     <meta name="mobile-web-app-capable" content="yes" />

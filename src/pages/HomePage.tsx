@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nContext';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -24,7 +25,7 @@ import {
 } from 'lucide-react';
 import { PDFViewer } from '../components/common/PDFViewer';
 import { useApp } from '../context/AppContext';
-import { getHibretRoleLabelAm } from '../data/hibretSeedData';
+import { getHibretRoleLabelAm } from '../data/hibretUiMetadata';
 import type {
   CallAnnouncement,
   HibretDocument,
@@ -59,6 +60,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
   onOpenAuth,
 }) => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     isSupervisor,
@@ -194,8 +196,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       });
       notifySuccess(
         isSupervisor && publishNewsToPublic
-          ? 'ዜናው ተለቅቆ በጋራ ገጹ ላይ ታይቷል።'
-          : 'ዜናው በተሳካ ሁኔታ ተመዝግቧል።'
+          ? translateUi("ዜናው ተለቅቆ በጋራ ገጹ ላይ ታይቷል።")
+          : translateUi("ዜናው በተሳካ ሁኔታ ተመዝግቧል።")
       );
       setTitleAm('');
       setSummaryAm('');
@@ -205,7 +207,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       setNewsModalOpen(false);
     } catch (err) {
       setNewsErr(
-        err instanceof Error ? err.message : 'ዜናውን መልቀቅ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ዜናውን መልቀቅ አልተቻለም።")
       );
     } finally {
       setSubmittingNews(false);
@@ -230,15 +232,15 @@ export const HomePage: React.FC<HomePageProps> = ({
       });
       notifySuccess(
         isSupervisor && publishCallToPublic
-          ? 'የጥሪ ማስታወቂያው ተለቅቆ በጋራ ገጹ ላይ ታይቷል።'
-          : 'የጥሪ ማስታወቂያው በተሳካ ሁኔታ ተመዝግቧል።'
+          ? translateUi("የጥሪ ማስታወቂያው ተለቅቆ በጋራ ገጹ ላይ ታይቷል።")
+          : translateUi("የጥሪ ማስታወቂያው በተሳካ ሁኔታ ተመዝግቧል።")
       );
       setCallTitleAm('');
       setCallDetailsAm('');
       setCallModalOpen(false);
     } catch (err) {
       setCallErr(
-        err instanceof Error ? err.message : 'የጥሪ ማስታወቂያውን መልቀቅ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("የጥሪ ማስታወቂያውን መልቀቅ አልተቻለም።")
       );
     } finally {
       setSubmittingCall(false);
@@ -257,7 +259,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 {INSTITUTIONAL_SUBTITLE_AM}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink-light dark:text-ink-dark text-balance leading-tight">
-                የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል
+                {translateUi("የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል")}
               </h1>
               <p className="text-sm leading-relaxed text-ink-muted-light dark:text-ink-muted-dark max-w-2xl">
                 {currentAccount
@@ -267,7 +269,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       currentAccount.committeeId,
                       currentAccount.familyId
                     )})።`
-                  : 'ለሕዝብ ይፋ የተደረጉ ዜናዎች፣ የተመረጡ ዶክመንቶች እና የጥሪ ማስታወቂያዎች።'}
+                  : translateUi("ለሕዝብ ይፋ የተደረጉ ዜናዎች፣ የተመረጡ ዶክመንቶች እና የጥሪ ማስታወቂያዎች።")}
               </p>
             </div>
 
@@ -279,7 +281,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogIn className="h-4 w-4" />
-                  <span>ግባ</span>
+                  <span>{translateUi("ግባ")}</span>
                 </button>
               ) : (
                 <>
@@ -290,7 +292,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-rose px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Lock className="h-4 w-4" />
-                      <span>የሰነዶች ማህደር</span>
+                      <span>{translateUi("የሰነዶች ማህደር")}</span>
                     </button>
                   )}
                   {(isSupervisor ||
@@ -304,8 +306,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <FolderKanban className="h-4 w-4" />
                       <span>
                         {currentAccount.role === 'NEWS_COMMITTEE_MEMBER'
-                          ? 'የዜና ኮሚቴዬ ገጽ'
-                          : 'የዘርፎች ገጽ'}
+                          ? translateUi("የዜና ኮሚቴዬ ገጽ")
+                          : translateUi("የዘርፎች ገጽ")}
                       </span>
                     </button>
                   )}
@@ -319,7 +321,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     >
                       <Users className="h-4 w-4" />
                       <span>
-                        {isSupervisor ? 'የ4ቱ ቤተሰቦች ገጾች' : 'የቤተሰቤ ገጽ'}
+                        {isSupervisor ? translateUi("የ4ቱ ቤተሰቦች ገጾች") : translateUi("የቤተሰቤ ገጽ")}
                       </span>
                     </button>
                   )}
@@ -330,7 +332,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Camera className="h-4 w-4 text-brand-primary" />
-                      <span>የተሞክሮ ማዕከል</span>
+                      <span>{translateUi("የተሞክሮ ማዕከል")}</span>
                     </button>
                   )}
                 </>
@@ -341,15 +343,15 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="lg:col-span-4 relative min-h-[200px] bg-gradient-to-br from-brand-primary-soft via-white to-brand-accent-soft dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-6 text-center">
             <img
               src="/logo.webp"
-              alt="ጽናት ሕብረት አርማ"
+              alt={translateUi("ጽናት ሕብረት አርማ")}
               className="h-20 w-20 rounded-full object-cover bg-white p-1 border-2 border-brand-primary/25 shadow-sm"
             />
             <div className="mt-3 space-y-1">
               <p className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                ወረዳ 12 «ጽናት ሕብረት»
+                {translateUi("ወረዳ 12 «ጽናት ሕብረት»")}
               </p>
               <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                ይፋ የወጡ መረጃዎች ማዕከል
+                {translateUi("ይፋ የወጡ መረጃዎች ማዕከል")}
               </p>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2 w-full max-w-xs text-xs">
@@ -358,7 +360,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {publicNewsPosts.length}
                 </p>
                 <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                  ዜናዎች
+                  {translateUi("ዜናዎች")}
                 </p>
               </div>
               <div className="rounded-[var(--radius-control)] border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 px-2 py-2">
@@ -366,7 +368,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {publicDocuments.length}
                 </p>
                 <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                  ዶክመንቶች
+                  {translateUi("ዶክመንቶች")}
                 </p>
               </div>
               <div className="rounded-[var(--radius-control)] border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 px-2 py-2">
@@ -374,7 +376,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {publicCalls.length}
                 </p>
                 <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                  ጥሪዎች
+                  {translateUi("ጥሪዎች")}
                 </p>
               </div>
             </div>
@@ -393,22 +395,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={() => setSupervisorViewMode('PUBLIC')}
                   className={`rounded px-3 py-1.5 font-semibold cursor-pointer ${
                     supervisorViewMode === 'PUBLIC'
-                      ? 'bg-brand-primary text-white'
-                      : 'text-ink-muted-light dark:text-ink-muted-dark'
+                      ? "bg-brand-primary text-white"
+                      : "text-ink-muted-light dark:text-ink-muted-dark"
                   }`}
                 >
-                  ለሕዝብ ይፋ የሆኑ ብቻ
+                  {translateUi("ለሕዝብ ይፋ የሆኑ ብቻ")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSupervisorViewMode('ALL_DRAFTS')}
                   className={`rounded px-3 py-1.5 font-semibold cursor-pointer ${
                     supervisorViewMode === 'ALL_DRAFTS'
-                      ? 'bg-brand-primary text-white'
-                      : 'text-ink-muted-light dark:text-ink-muted-dark'
+                      ? "bg-brand-primary text-white"
+                      : "text-ink-muted-light dark:text-ink-muted-dark"
                   }`}
                 >
-                  ሁሉም ረቂቆች እና ይፋ የሆኑ ({newsPosts.length + callAnnouncements.length})
+                  {translateUi("ሁሉም ረቂቆች እና ይፋ የሆኑ (")}{newsPosts.length + callAnnouncements.length})
                 </button>
               </div>
             )}
@@ -425,7 +427,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>{isSupervisor ? 'ዜና ልቀቅ' : 'የዜና ረቂቅ ላክ'}</span>
+                <span>{isSupervisor ? translateUi("ዜና ልቀቅ") : translateUi("የዜና ረቂቅ ላክ")}</span>
               </button>
             )}
             {canPublishCalls && (
@@ -438,7 +440,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 px-3.5 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary/15 cursor-pointer"
               >
                 <Megaphone className="h-3.5 w-3.5" />
-                <span>የጥሪ ማስታወቂያ አውጣ</span>
+                <span>{translateUi("የጥሪ ማስታወቂያ አውጣ")}</span>
               </button>
             )}
           </div>
@@ -451,7 +453,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="flex items-center gap-2.5">
             <Newspaper className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
             <h2 className="font-display text-xl font-bold text-ink-light dark:text-ink-dark">
-              ዜናዎች
+              {translateUi("ዜናዎች")}
             </h2>
           </div>
 
@@ -461,7 +463,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ዜና ፈልግ..."
+              placeholder={translateUi("ዜና ፈልግ...")}
               className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark py-2 pl-9 pr-3 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             />
           </div>
@@ -480,11 +482,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               onClick={() => setCatFilter(cat)}
               className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 catFilter === cat
-                  ? 'bg-brand-primary text-white'
-                  : 'text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark'
+                  ? "bg-brand-primary text-white"
+                  : "text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
               }`}
             >
-              {cat === 'ALL' ? 'ሁሉም' : cat}
+              {cat === 'ALL' ? translateUi("ሁሉም") : cat}
             </button>
           ))}
         </div>
@@ -493,8 +495,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center space-y-2">
             <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
               {displayNewsSource.length > 0
-                ? 'በገቡት ፍለጋ ወይም ምድብ የተገኘ ዜና የለም።'
-                : 'እስካሁን ለሕዝብ ይፋ የወጣ ዜና የለም።'}
+                ? translateUi("በገቡት ፍለጋ ወይም ምድብ የተገኘ ዜና የለም።")
+                : translateUi("እስካሁን ለሕዝብ ይፋ የወጣ ዜና የለም።")}
             </p>
             {(search || catFilter !== 'ALL') && (
               <button
@@ -506,7 +508,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>ማጣሪያን አጽዳ</span>
+                <span>{translateUi("ማጣሪያን አጽዳ")}</span>
               </button>
             )}
           </div>
@@ -557,11 +559,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <span
                           className={`text-[11px] font-semibold ${
                             post.publishedToPublic
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400'
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-amber-700 dark:text-amber-400"
                           }`}
                         >
-                          {post.publishedToPublic ? '✓ ይፋ' : 'ረቂቅ'}
+                          {post.publishedToPublic ? translateUi("✓ ይፋ") : translateUi("ረቂቅ")}
                         </span>
                       )}
                     </div>
@@ -591,13 +593,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                           }
                           className="rounded border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                         >
-                          {post.publishedToPublic ? 'ከሕዝብ አንሳ' : 'ለሕዝብ አውጣ'}
+                          {post.publishedToPublic ? translateUi("ከሕዝብ አንሳ") : translateUi("ለሕዝብ አውጣ")}
                         </button>
                         <button
                           type="button"
                           onClick={() => void deleteNewsPost(post.id)}
                           className="text-slate-400 hover:text-red-600 cursor-pointer"
-                          aria-label="ሰርዝ"
+                          aria-label={translateUi("ሰርዝ")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -609,7 +611,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       className="inline-flex items-center gap-1 font-semibold text-brand-primary dark:text-brand-primary-light hover:underline whitespace-nowrap cursor-pointer"
                     >
                       <BookOpen className="h-3.5 w-3.5" />
-                      <span>አንብብ</span>
+                      <span>{translateUi("አንብብ")}</span>
                     </button>
                   </div>
                 </div>
@@ -625,7 +627,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="flex items-center gap-2.5">
             <FileText className="h-5 w-5 text-brand-rose dark:text-brand-rose-light" />
             <h2 className="font-display text-xl font-bold text-ink-light dark:text-ink-dark">
-              የተመረጡ ዶክመንቶች
+              {translateUi("የተመረጡ ዶክመንቶች")}
             </h2>
           </div>
 
@@ -636,7 +638,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 type="search"
                 value={docSearch}
                 onChange={(e) => setDocSearch(e.target.value)}
-                placeholder="ዶክመንት በርዕስ ወይም በኮድ ፈልግ..."
+                placeholder={translateUi("ዶክመንት በርዕስ ወይም በኮድ ፈልግ...")}
                 className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark py-2 pl-8 pr-3 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
               />
             </div>
@@ -646,7 +648,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onClick={() => onNavigate('main_hibret')}
                 className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 px-3 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light whitespace-nowrap cursor-pointer"
               >
-                <span>ዶክመንት ምረጥ</span>
+                <span>{translateUi("ዶክመንት ምረጥ")}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
@@ -657,8 +659,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center space-y-2">
             <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
               {publicDocuments.length > 0
-                ? 'በገቡት ፍለጋ የተገኘ ዶክመንት የለም።'
-                : 'እስካሁን ለጋራ ገጽ የተመረጠና ይፋ የወጣ ዶክመንት የለም።'}
+                ? translateUi("በገቡት ፍለጋ የተገኘ ዶክመንት የለም።")
+                : translateUi("እስካሁን ለጋራ ገጽ የተመረጠና ይፋ የወጣ ዶክመንት የለም።")}
             </p>
             {docSearch && (
               <button
@@ -667,7 +669,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>ፍለጋን አጽዳ</span>
+                <span>{translateUi("ፍለጋን አጽዳ")}</span>
               </button>
             )}
           </div>
@@ -685,7 +687,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>የጸደቀ ይፋ ዶክመንት</span>
+                      <span>{translateUi("የጸደቀ ይፋ ዶክመንት")}</span>
                     </span>
                   </div>
                   <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
@@ -706,7 +708,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-1.5 font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    <span>እይ / አውርድ</span>
+                    <span>{translateUi("እይ / አውርድ")}</span>
                   </button>
                 </div>
               </article>
@@ -721,7 +723,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="flex items-center gap-2.5">
             <Megaphone className="h-5 w-5 text-brand-accent dark:text-brand-gold" />
             <h2 className="font-display text-xl font-bold text-ink-light dark:text-ink-dark">
-              የጥሪ ማስታወቂያዎች
+              {translateUi("የጥሪ ማስታወቂያዎች")}
             </h2>
           </div>
 
@@ -731,7 +733,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               type="search"
               value={callSearch}
               onChange={(e) => setCallSearch(e.target.value)}
-              placeholder="የጥሪ ማስታወቂያ ፈልግ..."
+              placeholder={translateUi("የጥሪ ማስታወቂያ ፈልግ...")}
               className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark py-2 pl-8 pr-3 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             />
           </div>
@@ -741,8 +743,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center space-y-2">
             <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
               {displayCallsSource.length > 0
-                ? 'በገቡት ፍለጋ የተገኘ የጥሪ ማስታወቂያ የለም።'
-                : 'እስካሁን ይፋ የወጣ የጥሪ ማስታወቂያ የለም።'}
+                ? translateUi("በገቡት ፍለጋ የተገኘ የጥሪ ማስታወቂያ የለም።")
+                : translateUi("እስካሁን ይፋ የወጣ የጥሪ ማስታወቂያ የለም።")}
             </p>
             {callSearch && (
               <button
@@ -751,7 +753,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>ፍለጋን አጽዳ</span>
+                <span>{translateUi("ፍለጋን አጽዳ")}</span>
               </button>
             )}
           </div>
@@ -772,11 +774,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <span
                           className={`text-[11px] font-semibold ${
                             call.publishedToPublic
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400'
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-amber-700 dark:text-amber-400"
                           }`}
                         >
-                          {call.publishedToPublic ? '✓ ይፋ' : 'ረቂቅ'}
+                          {call.publishedToPublic ? translateUi("✓ ይፋ") : translateUi("ረቂቅ")}
                         </span>
                       )}
                       <span className="font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
@@ -803,7 +805,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                    ተጠሪዎች፦ {call.targetAudienceAm} · የወጣው በ፦ {call.issuedBy}
+                    {translateUi("ተጠሪዎች፦")} {call.targetAudienceAm} {translateUi("· የወጣው በ፦")} {call.issuedBy}
                   </p>
                 </div>
 
@@ -818,14 +820,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                     >
                       <Globe className="h-3 w-3 text-brand-primary" />
                       <span>
-                        {call.publishedToPublic ? 'ከሕዝብ አንሳ' : 'ለሕዝብ አውጣ'}
+                        {call.publishedToPublic ? translateUi("ከሕዝብ አንሳ") : translateUi("ለሕዝብ አውጣ")}
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void deleteCallAnnouncement(call.id)}
                       className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                      aria-label="ሰርዝ"
+                      aria-label={translateUi("ሰርዝ")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -881,7 +883,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 type="button"
                 onClick={() => setSelectedPost(null)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -925,13 +927,13 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                አዲስ ዜና መልቀቂያ
+                {translateUi("አዲስ ዜና መልቀቂያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setNewsModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -948,21 +950,21 @@ export const HomePage: React.FC<HomePageProps> = ({
               )}
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ርዕስ
+                  {translateUi("ርዕስ")}
                 </label>
                 <input
                   type="text"
                   required
                   value={titleAm}
                   onChange={(e) => setTitleAm(e.target.value)}
-                  placeholder="የዜናው ወይም የሥራው ርዕስ..."
+                  placeholder={translateUi("የዜናው ወይም የሥራው ርዕስ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ምድብ
+                  {translateUi("ምድብ")}
                 </label>
                 <select
                   value={category}
@@ -971,16 +973,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                   }
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 >
-                  <option value="ዜና እና ኩነት">ዜና እና ኩነት</option>
-                  <option value="ጥሪዎች እና ግንኙነት">ጥሪዎች እና ግንኙነት</option>
-                  <option value="የተሰሩ ሥራዎች">የተሰሩ ሥራዎች</option>
-                  <option value="ማስታወቂያ">ማስታወቂያ</option>
+                  <option value="ዜና እና ኩነት">{translateUi("ዜና እና ኩነት")}</option>
+                  <option value="ጥሪዎች እና ግንኙነት">{translateUi("ጥሪዎች እና ግንኙነት")}</option>
+                  <option value="የተሰሩ ሥራዎች">{translateUi("የተሰሩ ሥራዎች")}</option>
+                  <option value="ማስታወቂያ">{translateUi("ማስታወቂያ")}</option>
                 </select>
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  አጭር ማጠቃለያ
+                  {translateUi("አጭር ማጠቃለያ")}
                 </label>
                 <textarea
                   rows={2}
@@ -993,7 +995,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ሙሉ ዝርዝር
+                  {translateUi("ሙሉ ዝርዝር")}
                 </label>
                 <textarea
                   rows={3}
@@ -1005,7 +1007,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ፎቶ ከመሣሪያዎ ይምረጡ (አማራጭ)
+                  {translateUi("ፎቶ ከመሣሪያዎ ይምረጡ (አማራጭ)")}
                 </label>
                 <label className="flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-slate-300 dark:border-slate-700 px-3 py-2.5 text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
                   <Upload className="h-4 w-4 text-brand-primary" />
@@ -1030,7 +1032,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     checked={publishNewsToPublic}
                     onChange={(e) => setPublishNewsToPublic(e.target.checked)}
                   />
-                  <span>ወዲያውኑ በጋራ ገጽ ላይ ለሕዝብ ይፋ አድርግ</span>
+                  <span>{translateUi("ወዲያውኑ በጋራ ገጽ ላይ ለሕዝብ ይፋ አድርግ")}</span>
                 </label>
               )}
 
@@ -1040,14 +1042,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={() => setNewsModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingNews}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {submittingNews ? 'በመላክ ላይ...' : 'ዜናውን አስቀምጥ'}
+                  {submittingNews ? translateUi("በመላክ ላይ...") : translateUi("ዜናውን አስቀምጥ")}
                 </button>
               </div>
             </form>
@@ -1070,13 +1072,13 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                አዲስ የጥሪ ማስታወቂያ ማውጫ
+                {translateUi("አዲስ የጥሪ ማስታወቂያ ማውጫ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setCallModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1093,14 +1095,14 @@ export const HomePage: React.FC<HomePageProps> = ({
               )}
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የጥሪው ርዕስ
+                  {translateUi("የጥሪው ርዕስ")}
                 </label>
                 <input
                   type="text"
                   required
                   value={callTitleAm}
                   onChange={(e) => setCallTitleAm(e.target.value)}
-                  placeholder="ለምሳሌ፦ የወረዳ 12 ጽናት ሕብረት ጠቅላላ ጉባኤ ጥሪ"
+                  placeholder={translateUi("ለምሳሌ፦ የወረዳ 12 ጽናት ሕብረት ጠቅላላ ጉባኤ ጥሪ")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark"
                 />
               </div>
@@ -1108,7 +1110,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የጥሪው ዓይነት
+                    {translateUi("የጥሪው ዓይነት")}
                   </label>
                   <input
                     type="text"
@@ -1119,7 +1121,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ቀን
+                    {translateUi("ቀን")}
                   </label>
                   <input
                     type="date"
@@ -1134,7 +1136,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ሰዓት
+                    {translateUi("ሰዓት")}
                   </label>
                   <input
                     type="text"
@@ -1146,7 +1148,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ቦታ
+                    {translateUi("ቦታ")}
                   </label>
                   <input
                     type="text"
@@ -1160,7 +1162,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ተጠሪዎች (የሚመለከታቸው)
+                  {translateUi("ተጠሪዎች (የሚመለከታቸው)")}
                 </label>
                 <input
                   type="text"
@@ -1173,7 +1175,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ዝርዝር መልዕክት
+                  {translateUi("ዝርዝር መልዕክት")}
                 </label>
                 <textarea
                   rows={2}
@@ -1190,7 +1192,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     checked={publishCallToPublic}
                     onChange={(e) => setPublishCallToPublic(e.target.checked)}
                   />
-                  <span>ወዲያውኑ በጋራ ገጽ ላይ ለሕዝብ ይፋ አድርግ</span>
+                  <span>{translateUi("ወዲያውኑ በጋራ ገጽ ላይ ለሕዝብ ይፋ አድርግ")}</span>
                 </label>
               )}
 
@@ -1200,14 +1202,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={() => setCallModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingCall}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {submittingCall ? 'በመላክ ላይ...' : 'ጥሪውን አስቀምጥ'}
+                  {submittingCall ? translateUi("በመላክ ላይ...") : translateUi("ጥሪውን አስቀምጥ")}
                 </button>
               </div>
             </form>

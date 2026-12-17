@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/I18nContext';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import {
@@ -34,6 +35,7 @@ const TONE_STYLES: Record<
 const AUTO_DISMISS_MS = 4200;
 
 export const FeedbackToast: React.FC = () => {
+  const { t: translateUi } = useI18n();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timersRef = useRef<number[]>([]);
 
@@ -76,7 +78,7 @@ export const FeedbackToast: React.FC = () => {
           >
             <span className="mt-0.5">{tone.icon}</span>
             <p className="flex-1 text-sm font-medium leading-relaxed">
-              {toast.text}
+              {translateUi(toast.text)}
             </p>
             <button
               type="button"
@@ -84,7 +86,7 @@ export const FeedbackToast: React.FC = () => {
                 setToasts((prev) => prev.filter((item) => item.id !== toast.id))
               }
               className="rounded-md p-1 opacity-70 transition-opacity hover:opacity-100 cursor-pointer"
-              aria-label="ማሳወቂያውን ዝጋ"
+              aria-label={translateUi("ማሳወቂያውን ዝጋ")}
             >
               <X className="h-4 w-4" />
             </button>

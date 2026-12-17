@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
@@ -131,10 +132,11 @@ const MediaThumbnail: React.FC<{
 };
 
 const LightboxPlayer: React.FC<{ item: ExperienceMediaItem }> = ({ item }) => {
+  const { t: translateUi } = useI18n();
   const { src } = useAuthorizedMediaUrl(item.url);
   if (!src) {
     return (
-      <p className="py-12 text-xs text-slate-400">ፋይሉ በመጫን ላይ ነው...</p>
+      <p className="py-12 text-xs text-slate-400">{translateUi("ፋይሉ በመጫን ላይ ነው...")}</p>
     );
   }
   return item.mediaType === 'video' ? (
@@ -156,6 +158,7 @@ const LightboxPlayer: React.FC<{ item: ExperienceMediaItem }> = ({ item }) => {
 export const ExperiencePage: React.FC<ExperiencePageProps> = ({
   onOpenAuth,
 }) => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     isSupervisor,
@@ -248,8 +251,8 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
 
       notifySuccess(
         mediaType === 'photo'
-          ? 'ፎቶው በተሳካ ሁኔታ ተጭኗል።'
-          : 'ቪዲዮው በተሳካ ሁኔታ ተጭኗል።'
+          ? translateUi("ፎቶው በተሳካ ሁኔታ ተጭኗል።")
+          : translateUi("ቪዲዮው በተሳካ ሁኔታ ተጭኗል።")
       );
       setTitleAm('');
       setCaptionAm('');
@@ -259,7 +262,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
       setUploadOpen(false);
     } catch (err) {
       setFileError(
-        err instanceof Error ? err.message : 'ፋይሉን መጫን አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ፋይሉን መጫን አልተቻለም።")
       );
     } finally {
       setUploading(false);
@@ -278,10 +281,10 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-ink-light dark:text-ink-dark">
-            የተሞክሮ ማዕከል — ፎቶዎች እና ቪዲዮዎች
+            {translateUi("የተሞክሮ ማዕከል — ፎቶዎች እና ቪዲዮዎች")}
           </h1>
           <p className="mt-0.5 text-xs text-ink-muted-light dark:text-ink-muted-dark font-mono-tabular">
-            {photoCount} ፎቶዎች · {videoCount} ቪዲዮዎች — በጎ አድራጎት፣ ኮንፈረንሶች፣ የቤተሰብ ውይይት እና አረንጓዴ አሻራ
+            {photoCount} {translateUi("ፎቶዎች ·")} {videoCount} {translateUi("ቪዲዮዎች — በጎ አድራጎት፣ ኮንፈረንሶች፣ የቤተሰብ ውይይት እና አረንጓዴ አሻራ")}
           </p>
         </div>
 
@@ -295,7 +298,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
             className="inline-flex items-center gap-2 self-start rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            <span>ፎቶ ወይም ቪዲዮ ጫን</span>
+            <span>{translateUi("ፎቶ ወይም ቪዲዮ ጫን")}</span>
           </button>
         ) : (
           <button
@@ -304,7 +307,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
             className="inline-flex items-center gap-2 self-start rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 px-4 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary/15 cursor-pointer whitespace-nowrap shrink-0"
           >
             <LogIn className="h-4 w-4" />
-            <span>ለመጫን ይግቡ</span>
+            <span>{translateUi("ለመጫን ይግቡ")}</span>
           </button>
         )}
       </div>
@@ -325,8 +328,8 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                 onClick={() => setTypeFilter(t.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   typeFilter === t.id
-                    ? 'bg-brand-primary text-white'
-                    : 'text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark'
+                    ? "bg-brand-primary text-white"
+                    : "text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
                 }`}
               >
                 {t.label}
@@ -347,11 +350,11 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                 onClick={() => setCatFilter(cat)}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   catFilter === cat
-                    ? 'bg-brand-accent text-white'
-                    : 'text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark'
+                    ? "bg-brand-accent text-white"
+                    : "text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
                 }`}
               >
-                {cat === 'ALL' ? 'ሁሉም ምድቦች' : cat}
+                {cat === 'ALL' ? translateUi("ሁሉም ምድቦች") : cat}
               </button>
             ))}
           </div>
@@ -363,7 +366,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="ተሞክሮ ወይም ፎቶ ፈልግ..."
+            placeholder={translateUi("ተሞክሮ ወይም ፎቶ ፈልግ...")}
             className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark py-2 pl-9 pr-3 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
           />
         </div>
@@ -372,7 +375,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
       {/* Gallery Grid */}
       {filteredItems.length === 0 ? (
         <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-12 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-          እስካሁን የተቀመጠ ፎቶ ወይም ቪዲዮ የለም።
+          {translateUi("እስካሁን የተቀመጠ ፎቶ ወይም ቪዲዮ የለም።")}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -393,12 +396,12 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                     {item.mediaType === 'video' ? (
                       <>
                         <Film className="h-3 w-3 text-brand-gold" />
-                        <span>ቪዲዮ</span>
+                        <span>{translateUi("ቪዲዮ")}</span>
                       </>
                     ) : (
                       <>
                         <ImageIcon className="h-3 w-3 text-brand-gold" />
-                        <span>ፎቶ</span>
+                        <span>{translateUi("ፎቶ")}</span>
                       </>
                     )}
                   </span>
@@ -430,7 +433,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                       type="button"
                       onClick={() => void deleteExperienceMedia(item.id)}
                       className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                      aria-label="ሰርዝ"
+                      aria-label={translateUi("ሰርዝ")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -440,7 +443,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                     onClick={() => setLightboxItem(item)}
                     className="font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                   >
-                    በሙሉ ገጽ እይ
+                    {translateUi("በሙሉ ገጽ እይ")}
                   </button>
                 </div>
               </div>
@@ -476,7 +479,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                 type="button"
                 onClick={() => setLightboxItem(null)}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -508,13 +511,13 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                ወደ ተሞክሮ ማዕከል ፎቶ ወይም ቪዲዮ መጫኛ
+                {translateUi("ወደ ተሞክሮ ማዕከል ፎቶ ወይም ቪዲዮ መጫኛ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setUploadOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -535,21 +538,21 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ርዕስ
+                  {translateUi("ርዕስ")}
                 </label>
                 <input
                   type="text"
                   required
                   value={titleAm}
                   onChange={(e) => setTitleAm(e.target.value)}
-                  placeholder="የተሞክሮው ወይም የኩነቱ ርዕስ..."
+                  placeholder={translateUi("የተሞክሮው ወይም የኩነቱ ርዕስ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ምድብ
+                  {translateUi("ምድብ")}
                 </label>
                 <select
                   value={category}
@@ -558,29 +561,29 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                   }
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 >
-                  <option value="በጎ አድራጎት">በጎ አድራጎት</option>
-                  <option value="ኮንፈረንሶች">ኮንፈረንሶች</option>
-                  <option value="የቤተሰብ ውይይት">የቤተሰብ ውይይት</option>
-                  <option value="አረንጓዴ አሻራ">አረንጓዴ አሻራ</option>
+                  <option value="በጎ አድራጎት">{translateUi("በጎ አድራጎት")}</option>
+                  <option value="ኮንፈረንሶች">{translateUi("ኮንፈረንሶች")}</option>
+                  <option value="የቤተሰብ ውይይት">{translateUi("የቤተሰብ ውይይት")}</option>
+                  <option value="አረንጓዴ አሻራ">{translateUi("አረንጓዴ አሻራ")}</option>
                 </select>
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ማብራሪያ
+                  {translateUi("ማብራሪያ")}
                 </label>
                 <textarea
                   rows={2}
                   value={captionAm}
                   onChange={(e) => setCaptionAm(e.target.value)}
-                  placeholder="ስለ ፎቶው ወይም ቪዲዮው አጭር መግለጫ..."
+                  placeholder={translateUi("ስለ ፎቶው ወይም ቪዲዮው አጭር መግለጫ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ፎቶ ወይም ቪዲዮ ከመሣሪያዎ ይምረጡ
+                  {translateUi("ፎቶ ወይም ቪዲዮ ከመሣሪያዎ ይምረጡ")}
                 </label>
                 <label className="flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-slate-300 dark:border-slate-700 px-3 py-3 text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
                   <Upload className="h-4 w-4 text-brand-primary" />
@@ -600,14 +603,14 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                   onClick={() => setUploadOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={uploading}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {uploading ? 'በመጫን ላይ...' : 'ወደ ማዕከል ጫን'}
+                  {uploading ? translateUi("በመጫን ላይ...") : translateUi("ወደ ማዕከል ጫን")}
                 </button>
               </div>
             </form>

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/I18nContext';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Download, FileText, Loader2, X } from 'lucide-react';
 import { fetchAuthorizedFileBlobUrl } from '../../services/apiClient';
@@ -28,6 +29,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
   status,
   onClose,
 }) => {
+  const { t: translateUi } = useI18n();
   const [resolvedUrl, setResolvedUrl] = useState<string>('');
   const [loadingFile, setLoadingFile] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string>('');
@@ -153,12 +155,12 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
               <span
                 className={`inline-flex items-center gap-1 font-semibold ${
                   status === 'APPROVED'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-brand-accent dark:text-brand-gold'
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-brand-accent dark:text-brand-gold"
                 }`}
               >
                 {status === 'APPROVED' && <CheckCircle2 className="h-3.5 w-3.5" />}
-                <span>{status === 'APPROVED' ? 'የጸደቀ' : 'በመጠባበቅ ላይ'}</span>
+                <span>{status === 'APPROVED' ? translateUi("የጸደቀ") : translateUi("በመጠባበቅ ላይ")}</span>
               </span>
             </div>
             <h3 className="mt-1 font-display text-base sm:text-lg font-bold text-ink-light dark:text-ink-dark truncate">
@@ -170,7 +172,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
-            aria-label="ዝጋ"
+            aria-label={translateUi("ዝጋ")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -185,7 +187,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
             <div className="flex h-full flex-col items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-6 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-brand-primary mb-3" />
               <p className="text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark">
-                ሰነዱ በመከፈት ላይ ነው...
+                {translateUi("ሰነዱ በመከፈት ላይ ነው...")}
               </p>
             </div>
           ) : resolvedUrl ? (
@@ -209,7 +211,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
 
         <div className="flex items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 px-5 py-3.5">
           <span className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            ወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽሕፈት ቤት · «ጽናት ሕብረት» የሰነድ ማህደር
+            {translateUi("ወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽሕፈት ቤት · «ጽናት ሕብረት» የሰነድ ማህደር")}
           </span>
 
           <button
@@ -218,7 +220,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="h-4 w-4" />
-            <span>ሰነዱን አውርድ</span>
+            <span>{translateUi("ሰነዱን አውርድ")}</span>
           </button>
         </div>
       </div>

@@ -110,8 +110,8 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   }
 
   try {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-    fs.writeFileSync(targetPath, buffer);
+    await fs.promises.mkdir(UPLOADS_DIR, { recursive: true });
+    await fs.promises.writeFile(targetPath, buffer, { flag: 'wx' });
 
     const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
     const meta: UploadedFileMeta = {

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/I18nContext';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -18,13 +19,13 @@ import {
   X,
 } from 'lucide-react';
 import { type OfficialFormKey, useApp } from '../../context/AppContext';
-import { HIBRET_FAMILIES_META } from '../../data/hibretSeedData';
+import { FORM4_CELL_HIGHLIGHTS } from './form4CellHighlights';
+import { HIBRET_FAMILIES_META } from '../../data/hibretUiMetadata';
 import type {
   Form1Row,
   Form2Row,
   Form3Row,
-  Form4ARow,
-  Form4BRow,
+  Form4Row,
   Form5Row,
   Form6Row,
   Form7Row,
@@ -133,58 +134,27 @@ const FORM_TABS: FormTabMeta[] = [
     ],
   },
   {
-    key: 'form4A',
-    shortLabel: 'ቅጽ 4ሀ',
-    title: 'ቅጽ 4ሀ — የአባላት ዝርዝር መረጃ ማጠናከሪያ (የግል ሁኔታ)',
+    key: 'form4',
+    shortLabel: 'ቅጽ 4',
+    title: 'ቅጽ 4 — የአባላት ዝርዝር መረጃ ማጠናከሪያ',
     headers: [
       'ተ.ቁ',
-      'ስም፣ የአባትና የአያት ስም',
+      'ስም',
+      'የአባት',
+      'የአያት',
+      'ስልክ ቁጥር',
       'ፆታ',
       'ብሔር',
       'የትምህርት ደረጃ',
       'የትምህርት ዓይነት',
-      'የሚሰራበት መ/ቤት',
+      'መ/ቤት',
       'ኃላፊነት',
       'ደመወዝ',
+      'የፓርቲ ክፍያ መጠን (በብር)',
+      'የፓርቲ ክፍያ መጠን (%)',
       'የአባልነት ዘመን (ዓ.ም)',
     ],
-    sampleRow: [
-      'መሠረት አለሙ ኃይሉ',
-      'ሴ',
-      'ደቡብ',
-      'ዲግሪ',
-      'አካውንቲንግ',
-      'ወረዳ 12 ፋይናንስ',
-      'አባል',
-      '10,200',
-      '2018',
-    ],
-  },
-  {
-    key: 'form4B',
-    shortLabel: 'ቅጽ 4ለ',
-    title: 'ቅጽ 4ለ — የአባላት ዝርዝር መረጃ ማጠናከሪያ (አደረጃጀትና መዋጮ)',
-    headers: [
-      'ተ.ቁ',
-      'የአባሉ ሙሉ ስም',
-      'የተደራጀበት ቤተሰብ',
-      'በፓርቲው ያለው ኃላፊነት',
-      'የተጣራ ደመወዝ',
-      'ክፍያ በመቶኛ (%)',
-      'ክፍያ በብር',
-      'ክ/ከተማ፣ ወረዳና የቤት ቁጥር',
-      'ስልክ ቁጥር',
-    ],
-    sampleRow: [
-      'መሠረት አለሙ ኃይሉ',
-      'ብርሃን ቤተሰብ',
-      'አባል',
-      '9,046',
-      '0.6%',
-      '54.28',
-      'አቃቂ ቃሊቲ / ወረዳ 12 / ቤት 215',
-      '+251-900-000003',
-    ],
+    sampleRow: Array.from({ length: 14 }, () => ''),
   },
   {
     key: 'form5',
@@ -276,6 +246,7 @@ const FORM_TABS: FormTabMeta[] = [
 interface MappedTableRow {
   id: string;
   cells: string[];
+  cellHighlights?: Partial<Record<number, 'pink' | 'red'>>;
   family?: string;
   gender?: string;
   rowStatus: 'APPROVED' | 'PENDING';
@@ -353,29 +324,26 @@ function mapCellsToRowData(
         decision: c(7, 'ጸድቋል'),
         decisionDate: c(8, fallbackDate),
       };
-    case 'form4A':
+    case 'form4': {
+      const raw = (idx: number) => String(cells[idx] ?? '');
       return {
-        fullName: c(0, 'ያልተገለጸ'),
-        gender: normalizeGender(cells[1] ?? ''),
-        ethnicity: c(2),
-        educationLevel: c(3),
-        educationType: c(4),
-        workplace: c(5),
-        responsibility: c(6, 'አባል'),
-        salary: c(7),
-        membershipYear: c(8, '2018'),
+        index: '',
+        name: raw(0),
+        fatherName: raw(1),
+        grandfatherName: raw(2),
+        phone: raw(3),
+        gender: raw(4),
+        ethnicity: raw(5),
+        educationLevel: raw(6),
+        educationType: raw(7),
+        workplace: raw(8),
+        responsibility: raw(9),
+        salary: raw(10),
+        partyFeeBirr: raw(11),
+        partyFeePercent: raw(12),
+        membershipYear: raw(13),
       };
-    case 'form4B':
-      return {
-        fullName: c(0, 'ያልተገለጸ'),
-        organizedFamily: normalizeFamilyName(cells[1] ?? ''),
-        partyResponsibility: c(2, 'አባል'),
-        netSalary: c(3),
-        paymentPercent: c(4, '0.6%'),
-        paymentBirr: c(5, '54.28'),
-        address: c(6),
-        phone: c(7),
-      };
+    }
     case 'form5':
       return {
         leaderFullName: c(0, 'ያልተገለጸ'),
@@ -423,6 +391,27 @@ function mapCellsToRowData(
         status: normalizeForm8Status(cells[5] ?? ''),
       };
   }
+}
+
+function formatForm4NumericCell(value: string, isPercent = false): string {
+  const match = value.trim().match(/^([^0-9+-]*)([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/);
+  if (!match) return value;
+
+  const [whole, ...fraction] = match[2].replace(/,/g, '').split('.');
+  const sign = whole.startsWith('-') || whole.startsWith('+') ? whole[0] : '';
+  const integer = sign ? whole.slice(1) : whole;
+  const groupedInteger = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const decimal = fraction.length > 0 ? `.${fraction.join('.')}` : '';
+  const suffix = match[3].trimEnd();
+  const percentSuffix = isPercent && !suffix.includes('%') ? '%' : '';
+
+  return `${match[1]}${sign}${groupedInteger}${decimal}${suffix}${percentSuffix}`;
+}
+
+function formatForm4DisplayCell(value: string, colIdx: number): string {
+  if (colIdx === 10 || colIdx === 11) return formatForm4NumericCell(value);
+  if (colIdx === 12) return formatForm4NumericCell(value, true);
+  return value;
 }
 
 function mapFormRowsForKey(
@@ -508,12 +497,15 @@ function mapFormRowsForKey(
           r.gender
         )
       );
-    case 'form4A':
-      return forms.form4A.map((r) =>
-        build(
+    case 'form4':
+      return forms.form4.map((r) => ({
+        ...build(
           r,
           [
-            r.fullName,
+            r.name,
+            r.fatherName,
+            r.grandfatherName,
+            r.phone,
             r.gender,
             r.ethnicity,
             r.educationLevel,
@@ -521,29 +513,15 @@ function mapFormRowsForKey(
             r.workplace,
             r.responsibility,
             r.salary,
+            r.partyFeeBirr,
+            r.partyFeePercent,
             r.membershipYear,
           ],
           undefined,
           r.gender
-        )
-      );
-    case 'form4B':
-      return forms.form4B.map((r) =>
-        build(
-          r,
-          [
-            r.fullName,
-            r.organizedFamily,
-            r.partyResponsibility,
-            r.netSalary,
-            r.paymentPercent,
-            r.paymentBirr,
-            r.address,
-            r.phone,
-          ],
-          r.organizedFamily
-        )
-      );
+        ),
+        cellHighlights: FORM4_CELL_HIGHLIGHTS[r.index],
+      }));
     case 'form5':
       return forms.form5.map((r) =>
         build(r, [
@@ -607,6 +585,7 @@ function mapFormRowsForKey(
 }
 
 export const OrganizationFormsModule: React.FC = () => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     isSupervisor,
@@ -661,6 +640,8 @@ export const OrganizationFormsModule: React.FC = () => {
 
   // Shared draft fields for modal / quick entry
   const [fFullName, setFFullName] = useState('');
+  const [fFatherName, setFFatherName] = useState('');
+  const [fGrandfatherName, setFGrandfatherName] = useState('');
   const [fGender, setFGender] = useState<'ወ' | 'ሴ'>('ወ');
   const [fEthnicity, setFEthnicity] = useState('');
   const [fEduLevel, setFEduLevel] = useState('');
@@ -713,16 +694,13 @@ export const OrganizationFormsModule: React.FC = () => {
   }, [forms, formApprovals]);
 
   const supportsFamilyFilter =
-    activeKey === 'form2' ||
-    activeKey === 'form4B' ||
-    activeKey === 'form6' ||
-    activeKey === 'form7';
+    activeKey === 'form2' || activeKey === 'form6' || activeKey === 'form7';
 
   const supportsGenderFilter =
     activeKey === 'form1' ||
     activeKey === 'form2' ||
     activeKey === 'form3' ||
-    activeKey === 'form4A' ||
+    activeKey === 'form4' ||
     activeKey === 'form6';
 
   const { totalCount, approvedCount, pendingCount, tableRows } = useMemo(() => {
@@ -812,6 +790,8 @@ export const OrganizationFormsModule: React.FC = () => {
   const resetModalFields = () => {
     setEditingRowId(null);
     setFFullName('');
+    setFFatherName('');
+    setFGrandfatherName('');
     setFGender('ወ');
     setFEthnicity('');
     setFEduLevel('');
@@ -827,8 +807,8 @@ export const OrganizationFormsModule: React.FC = () => {
     setFWeaknesses('');
     setFDecision('ጸድቋል');
     setFYear('2018');
-    setFPercent('0.6%');
-    setFPaymentBirr('54.28');
+    setFPercent(activeKey === 'form4' ? '' : '0.6%');
+    setFPaymentBirr(activeKey === 'form4' ? '' : '54.28');
     setFMeetingTime('ሐሙስ 10፡00');
     setFMemberStatus('ሙሉ አባል');
     setFForumType('ሳምንታዊ የቤተሰብ ውይይት');
@@ -891,31 +871,23 @@ export const OrganizationFormsModule: React.FC = () => {
         setFDate(r.decisionDate);
         break;
       }
-      case 'form4A': {
-        const r = forms.form4A.find((x) => x.id === rowId);
+      case 'form4': {
+        const r = forms.form4.find((x) => x.id === rowId);
         if (!r) return;
-        setFFullName(r.fullName);
-        setFGender(r.gender);
+        setFFullName(r.name);
+        setFFatherName(r.fatherName);
+        setFGrandfatherName(r.grandfatherName);
+        setFGender(normalizeGender(r.gender));
         setFEthnicity(r.ethnicity);
         setFEduLevel(r.educationLevel);
         setFEduType(r.educationType);
         setFWorkplace(r.workplace);
         setFRole(r.responsibility);
         setFSalary(r.salary);
-        setFYear(r.membershipYear);
-        break;
-      }
-      case 'form4B': {
-        const r = forms.form4B.find((x) => x.id === rowId);
-        if (!r) return;
-        setFFullName(r.fullName);
-        setFFamily(r.organizedFamily);
-        setFRole(r.partyResponsibility);
-        setFSalary(r.netSalary);
-        setFPercent(r.paymentPercent);
-        setFPaymentBirr(r.paymentBirr);
-        setFAddress(r.address);
+        setFPaymentBirr(r.partyFeeBirr);
+        setFPercent(r.partyFeePercent);
         setFPhone(r.phone);
+        setFYear(r.membershipYear);
         break;
       }
       case 'form5': {
@@ -1001,7 +973,7 @@ export const OrganizationFormsModule: React.FC = () => {
       setInlineCells([]);
       setFeedbackBanner({
         type: 'success',
-        text: `${activeMeta.shortLabel} ላይ የተስተካከለው ረድፍ በተሳካ ሁኔታ ተቀምጧል።`,
+        text: translateUi(`${activeMeta.shortLabel} ላይ የተስተካከለው ረድፍ በተሳካ ሁኔታ ተቀምጧል።`),
       });
     } catch (err) {
       setFeedbackBanner({
@@ -1009,14 +981,14 @@ export const OrganizationFormsModule: React.FC = () => {
         text:
           err instanceof Error
             ? err.message
-            : 'ረድፉን ማስተካከል አልተቻለም።',
+            : translateUi("ረድፉን ማስተካከል አልተቻለም።"),
       });
     } finally {
       setInlineSaving(false);
     }
   };
 
-  const handleAutoCalcForm4BPremium = () => {
+  const handleAutoCalcForm4PartyFee = () => {
     const sal = Number(fSalary.replace(/[^0-9.]/g, ''));
     const pct = Number(fPercent.replace(/[^0-9.]/g, ''));
     if (sal > 0 && pct > 0) {
@@ -1082,38 +1054,35 @@ export const OrganizationFormsModule: React.FC = () => {
             'id' | 'rowStatus' | 'approvedBy' | 'approvedDate'
           >,
         };
-      case 'form4A':
+      case 'form4':
         return {
-          key: 'form4A' as const,
+          key: 'form4' as const,
           data: {
-            fullName: fFullName.trim(),
+            index:
+              (editingRowId &&
+                forms.form4.find((row) => row.id === editingRowId)?.index) ||
+              String(
+                Math.max(
+                  0,
+                  ...forms.form4.map((row) => Number(row.index) || 0)
+                ) + 1
+              ),
+            name: fFullName.trim(),
+            fatherName: fFatherName.trim(),
+            grandfatherName: fGrandfatherName.trim(),
+            phone: fPhone.trim(),
             gender: fGender,
-            ethnicity: fEthnicity.trim() || '-',
-            educationLevel: fEduLevel.trim() || '-',
-            educationType: fEduType.trim() || '-',
-            workplace: fWorkplace.trim() || '-',
-            responsibility: fRole.trim() || 'አባል',
-            salary: fSalary.trim() || '-',
-            membershipYear: fYear.trim() || '2018',
+            ethnicity: fEthnicity.trim(),
+            educationLevel: fEduLevel.trim(),
+            educationType: fEduType.trim(),
+            workplace: fWorkplace.trim(),
+            responsibility: fRole.trim(),
+            salary: fSalary.trim(),
+            partyFeeBirr: fPaymentBirr.trim(),
+            partyFeePercent: fPercent.trim(),
+            membershipYear: fYear.trim(),
           } satisfies Omit<
-            Form4ARow,
-            'id' | 'rowStatus' | 'approvedBy' | 'approvedDate'
-          >,
-        };
-      case 'form4B':
-        return {
-          key: 'form4B' as const,
-          data: {
-            fullName: fFullName.trim(),
-            organizedFamily: fFamily,
-            partyResponsibility: fRole.trim() || 'አባል',
-            netSalary: fSalary.trim() || '-',
-            paymentPercent: fPercent.trim() || '0.6%',
-            paymentBirr: fPaymentBirr.trim() || '54.28',
-            address: fAddress.trim() || '-',
-            phone: fPhone.trim() || '-',
-          } satisfies Omit<
-            Form4BRow,
+            Form4Row,
             'id' | 'rowStatus' | 'approvedBy' | 'approvedDate'
           >,
         };
@@ -1192,13 +1161,13 @@ export const OrganizationFormsModule: React.FC = () => {
         await updateFormRow(payload.key, editingRowId, payload.data);
         setFeedbackBanner({
           type: 'success',
-          text: `${activeMeta.shortLabel} ላይ ያለው መረጃ ተስተካክሎ ተቀምጧል።`,
+          text: translateUi(`${activeMeta.shortLabel} ላይ ያለው መረጃ ተስተካክሎ ተቀምጧል።`),
         });
       } else {
         await addFormRow(payload.key, payload.data);
         setFeedbackBanner({
           type: 'success',
-          text: `አዲስ ረድፍ ወደ ${activeMeta.shortLabel} ተመዝግቧል።`,
+          text: translateUi(`አዲስ ረድፍ ወደ ${activeMeta.shortLabel} ተመዝግቧል።`),
         });
       }
       resetModalFields();
@@ -1208,7 +1177,7 @@ export const OrganizationFormsModule: React.FC = () => {
     } catch (err) {
       setFeedbackBanner({
         type: 'error',
-        text: err instanceof Error ? err.message : 'መረጃውን ማስቀመጥ አልተቻለም።',
+        text: err instanceof Error ? err.message : translateUi("መረጃውን ማስቀመጥ አልተቻለም።"),
       });
     } finally {
       setSubmitting(false);
@@ -1221,7 +1190,7 @@ export const OrganizationFormsModule: React.FC = () => {
     date?: string
   ) => {
     if (status === 'APPROVED') {
-      return by ? `✓ የጸደቀ (${by}${date ? ` · ${date}` : ''})` : '✓ የጸደቀ';
+      return by ? `✓ የጸደቀ (${by}${date ? ` · ${date}` : ''})` : translateUi("✓ የጸደቀ");
     }
     return 'በመጠባበቅ ላይ';
   };
@@ -1240,7 +1209,7 @@ export const OrganizationFormsModule: React.FC = () => {
     ]);
     const approvalBanner = activeFormApproval?.approved
       ? `✓ የጸደቀ${activeFormApproval.approvedBy ? ` (አጽዳቂ፦ ${activeFormApproval.approvedBy}${activeFormApproval.approvedDate ? ` · ${activeFormApproval.approvedDate}` : ''})` : ''}`
-      : 'በመጠባበቅ ላይ';
+      : translateUi("በመጠባበቅ ላይ");
 
     await exportFormToExcel(
       {
@@ -1256,8 +1225,8 @@ export const OrganizationFormsModule: React.FC = () => {
     );
     notifySuccess(
       onlySelected
-        ? 'የተመረጡት ረድፎች በኤክሴል ተወርደዋል።'
-        : 'የዚህ ቅጽ መረጃ በኤክሴል ተወርዷል።'
+        ? translateUi("የተመረጡት ረድፎች በኤክሴል ተወርደዋል።")
+        : translateUi("የዚህ ቅጽ መረጃ በኤክሴል ተወርዷል።")
     );
   };
 
@@ -1274,7 +1243,7 @@ export const OrganizationFormsModule: React.FC = () => {
         title: tab.title,
         approvalLine: approval?.approved
           ? `✓ የጸደቀ${approval.approvedBy ? ` (አጽዳቂ፦ ${approval.approvedBy})` : ''}`
-          : 'በመጠባበቅ ላይ',
+          : translateUi("በመጠባበቅ ላይ"),
         headers: [...tab.headers, 'የማጽደቅ ሁኔታ'],
         rows: mapped.map((row, idx) => [
           String(idx + 1),
@@ -1285,7 +1254,7 @@ export const OrganizationFormsModule: React.FC = () => {
     });
 
     await exportAllFormsToExcel(sheets, 'tsinat_w12_forms_1_to_8');
-    notifySuccess('ሁሉም ቅጾች (1–8) በኤክሴል ተወርደዋል።');
+    notifySuccess(translateUi("ሁሉም ቅጾች (1–8) በኤክሴል ተወርደዋል።"));
   };
 
   const handleExportCsv = () => {
@@ -1299,7 +1268,7 @@ export const OrganizationFormsModule: React.FC = () => {
       csvRows,
       `tsinat_w12_${activeMeta.key}`
     );
-    notifySuccess('የዚህ ቅጽ መረጃ በሰንጠረዥ ፋይል ተወርዷል።');
+    notifySuccess(translateUi("የዚህ ቅጽ መረጃ በሰንጠረዥ ፋይል ተወርዷል።"));
   };
 
   const handleDownloadTemplate = async () => {
@@ -1309,7 +1278,7 @@ export const OrganizationFormsModule: React.FC = () => {
       activeMeta.sampleRow,
       `tsinat_w12_${activeMeta.key}`
     );
-    notifySuccess('የቅጹ ባዶ አብነት በኤክሴል ተወርዷል።');
+    notifySuccess(translateUi("የቅጹ ባዶ አብነት በኤክሴል ተወርዷል።"));
   };
 
   const handleImportSpreadsheet = async (
@@ -1329,7 +1298,7 @@ export const OrganizationFormsModule: React.FC = () => {
       if (parsedRows.length === 0) {
         setFeedbackBanner({
           type: 'error',
-          text: 'ከፋይሉ ውስጥ የሚገባ ረድፍ አልተገኘም። እባክዎ ባዶ የኤክሴል ቅጽ አውርደው በተዘጋጀው አምድ መሠረት ይሙሉ።',
+          text: translateUi("ከፋይሉ ውስጥ የሚገባ ረድፍ አልተገኘም። እባክዎ ባዶ የኤክሴል ቅጽ አውርደው በተዘጋጀው አምድ መሠረት ይሙሉ።"),
         });
         return;
       }
@@ -1343,7 +1312,7 @@ export const OrganizationFormsModule: React.FC = () => {
       );
       setFeedbackBanner({
         type: 'success',
-        text: `${limited.length} ረድፎች ከ «${file.name}» ወደ ${activeMeta.shortLabel} በተሳካ ሁኔታ ገብተዋል።`,
+        text: translateUi(`${limited.length} ረድፎች ከ «${file.name}» ወደ ${activeMeta.shortLabel} በተሳካ ሁኔታ ገብተዋል።`),
       });
     } catch (err) {
       setFeedbackBanner({
@@ -1351,7 +1320,7 @@ export const OrganizationFormsModule: React.FC = () => {
         text:
           err instanceof Error
             ? err.message
-            : 'የኤክሴል ፋይሉን ማስገባት አልተቻለም።',
+            : translateUi("የኤክሴል ፋይሉን ማስገባት አልተቻለም።"),
       });
     } finally {
       setBatchBusy(false);
@@ -1375,7 +1344,7 @@ export const OrganizationFormsModule: React.FC = () => {
       setFeedbackBanner({
         type: 'error',
         text:
-          err instanceof Error ? err.message : 'የተመረጡትን ማጽደቅ አልተቻለም።',
+          err instanceof Error ? err.message : translateUi("የተመረጡትን ማጽደቅ አልተቻለም።"),
       });
     } finally {
       setBatchBusy(false);
@@ -1390,7 +1359,7 @@ export const OrganizationFormsModule: React.FC = () => {
       await batchDeleteFormRows(activeKey, selectedRowIds);
       setFeedbackBanner({
         type: 'success',
-        text: `${selectedRowIds.length} የተመረጡ ረድፎች ተሰርዘዋል።`,
+        text: translateUi(`${selectedRowIds.length} የተመረጡ ረድፎች ተሰርዘዋል።`),
       });
       setSelectedRowIds([]);
       setConfirmBatchDelete(false);
@@ -1398,7 +1367,7 @@ export const OrganizationFormsModule: React.FC = () => {
       setFeedbackBanner({
         type: 'error',
         text:
-          err instanceof Error ? err.message : 'የተመረጡትን መሰረዝ አልተቻለም።',
+          err instanceof Error ? err.message : translateUi("የተመረጡትን መሰረዝ አልተቻለም።"),
       });
     } finally {
       setBatchBusy(false);
@@ -1410,6 +1379,36 @@ export const OrganizationFormsModule: React.FC = () => {
       setInlineCells((prev) => {
         const copy = [...prev];
         copy[colIdx] = next;
+        if (activeKey === 'form4') {
+          const salary = Number(
+            String(copy[10] ?? '').replace(/[^0-9.]/g, '')
+          );
+          if (colIdx === 10 && salary > 0) {
+            const birr = Number(
+              String(copy[11] ?? '').replace(/[^0-9.]/g, '')
+            );
+            const percent = Number(
+              String(copy[12] ?? '').replace(/[^0-9.]/g, '')
+            );
+            if (birr > 0) {
+              copy[12] = `${((birr / salary) * 100).toFixed(2)}%`;
+            } else if (percent > 0) {
+              copy[11] = ((salary * percent) / 100).toFixed(2);
+            }
+          }
+          if (colIdx === 12) {
+            const percent = Number(next.replace(/[^0-9.]/g, ''));
+            copy[12] = percent > 0 ? `${percent.toFixed(2)}%` : '';
+            if (salary > 0) {
+              copy[11] =
+                percent > 0 ? ((salary * percent) / 100).toFixed(2) : '';
+            }
+          }
+          if (colIdx === 11 && salary > 0) {
+            const birr = Number(next.replace(/[^0-9.]/g, ''));
+            copy[12] = birr > 0 ? `${((birr / salary) * 100).toFixed(2)}%` : '';
+          }
+        }
         return copy;
       });
     };
@@ -1422,7 +1421,7 @@ export const OrganizationFormsModule: React.FC = () => {
       (activeKey === 'form1' && colIdx === 1) ||
       (activeKey === 'form2' && colIdx === 1) ||
       (activeKey === 'form3' && colIdx === 1) ||
-      (activeKey === 'form4A' && colIdx === 1) ||
+      (activeKey === 'form4' && colIdx === 4) ||
       (activeKey === 'form6' && colIdx === 2);
 
     if (isGenderCol) {
@@ -1432,8 +1431,8 @@ export const OrganizationFormsModule: React.FC = () => {
           onChange={(e) => updateCell(e.target.value)}
           className={inputClass}
         >
-          <option value="ወ">ወ</option>
-          <option value="ሴ">ሴ</option>
+          <option value="ወ">{translateUi("ወ")}</option>
+          <option value="ሴ">{translateUi("ሴ")}</option>
         </select>
       );
     }
@@ -1441,7 +1440,6 @@ export const OrganizationFormsModule: React.FC = () => {
     // Family dropdown cells
     const isFamilyCol =
       (activeKey === 'form2' && colIdx === 5) ||
-      (activeKey === 'form4B' && colIdx === 1) ||
       (activeKey === 'form6' && colIdx === 1) ||
       (activeKey === 'form7' && colIdx === 0);
 
@@ -1469,8 +1467,8 @@ export const OrganizationFormsModule: React.FC = () => {
           onChange={(e) => updateCell(e.target.value)}
           className={inputClass}
         >
-          <option value="ሙሉ አባል">ሙሉ አባል</option>
-          <option value="ዕጩ አባል">ዕጩ አባል</option>
+          <option value="ሙሉ አባል">{translateUi("ሙሉ አባል")}</option>
+          <option value="ዕጩ አባል">{translateUi("ዕጩ አባል")}</option>
         </select>
       );
     }
@@ -1483,9 +1481,9 @@ export const OrganizationFormsModule: React.FC = () => {
           onChange={(e) => updateCell(e.target.value)}
           className={inputClass}
         >
-          <option value="በሂደት ላይ">በሂደት ላይ</option>
-          <option value="ተጠናቋል">ተጠናቋል</option>
-          <option value="ክትትል ያስፈልጋል">ክትትል ያስፈልጋል</option>
+          <option value="በሂደት ላይ">{translateUi("በሂደት ላይ")}</option>
+          <option value="ተጠናቋል">{translateUi("ተጠናቋል")}</option>
+          <option value="ክትትል ያስፈልጋል">{translateUi("ክትትል ያስፈልጋል")}</option>
         </select>
       );
     }
@@ -1557,7 +1555,7 @@ export const OrganizationFormsModule: React.FC = () => {
         <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark px-4 py-3 flex items-center justify-between">
           <div>
             <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">
-              ጠቅላላ የጸደቁ ቅጾች (1–8)
+              {translateUi("ጠቅላላ የጸደቁ ቅጾች (1–8)")}
             </p>
             <p className="text-lg font-bold font-mono-tabular text-emerald-700 dark:text-emerald-400">
               {overallOverview.approvedForms} / {overallOverview.totalForms}
@@ -1569,7 +1567,7 @@ export const OrganizationFormsModule: React.FC = () => {
         <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark px-4 py-3 flex items-center justify-between">
           <div>
             <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">
-              በሁሉም ቅጾች የተመዘገቡ ረድፎች
+              {translateUi("በሁሉም ቅጾች የተመዘገቡ ረድፎች")}
             </p>
             <p className="text-lg font-bold font-mono-tabular text-ink-light dark:text-ink-dark">
               {overallOverview.totalAllRows}
@@ -1581,7 +1579,7 @@ export const OrganizationFormsModule: React.FC = () => {
         <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark px-4 py-3 space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-ink-muted-light dark:text-ink-muted-dark">
-              {activeMeta.shortLabel} የማጽደቅ ሂደት
+              {activeMeta.shortLabel} {translateUi("የማጽደቅ ሂደት")}
             </span>
             <span className="font-mono-tabular font-bold text-emerald-700 dark:text-emerald-400">
               {approvedCount}/{totalCount} ({activeApprovalPct}%)
@@ -1620,16 +1618,16 @@ export const OrganizationFormsModule: React.FC = () => {
               }}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 active
-                  ? 'bg-brand-primary text-white'
-                  : 'text-ink-muted-light dark:text-ink-muted-dark hover:bg-white dark:hover:bg-slate-800 hover:text-ink-light dark:hover:text-ink-dark'
+                  ? "bg-brand-primary text-white"
+                  : "text-ink-muted-light dark:text-ink-muted-dark hover:bg-white dark:hover:bg-slate-800 hover:text-ink-light dark:hover:text-ink-dark"
               }`}
             >
-              <span>{t.shortLabel}</span>
+              <span>{translateUi(t.shortLabel)}</span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-mono-tabular ${
                   active
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-200/70 dark:bg-slate-800 text-ink-muted-light dark:text-ink-muted-dark'
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/70 dark:bg-slate-800 text-ink-muted-light dark:text-ink-muted-dark"
                 }`}
               >
                 {count}
@@ -1638,10 +1636,10 @@ export const OrganizationFormsModule: React.FC = () => {
                 <span
                   className={
                     active
-                      ? 'text-emerald-200'
-                      : 'text-emerald-600 dark:text-emerald-400'
+                      ? "text-emerald-200"
+                      : "text-emerald-600 dark:text-emerald-400"
                   }
-                  title="✓ የጸደቀ"
+                  title={translateUi("✓ የጸደቀ")}
                 >
                   ✓
                 </span>
@@ -1658,23 +1656,23 @@ export const OrganizationFormsModule: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-brand-primary dark:text-brand-primary-light shrink-0" />
               <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                {activeMeta.title}
+                {translateUi(activeMeta.title)}
               </h3>
               {activeFormApproval?.approved ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>የጸደቀ</span>
+                  <span>{translateUi("የጸደቀ")}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                   <Clock className="h-3.5 w-3.5" />
-                  <span>ለማጽደቅ በመጠባበቅ ላይ</span>
+                  <span>{translateUi("ለማጽደቅ በመጠባበቅ ላይ")}</span>
                 </span>
               )}
             </div>
             <p className="text-xs font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-              የተገኙ ረድፎች፦ {tableRows.length} ከ {totalCount} · የጸደቁ፦{' '}
-              {approvedCount} · በመጠባበቅ ላይ፦ {pendingCount}
+              {translateUi("የተገኙ ረድፎች፦")} {tableRows.length} {translateUi("ከ")} {totalCount} {translateUi("· የጸደቁ፦")}{' '}
+              {approvedCount} {translateUi("· በመጠባበቅ ላይ፦")} {pendingCount}
               {activeFormApproval?.approved && activeFormApproval.approvedBy
                 ? ` · አጽዳቂ፦ ${activeFormApproval.approvedBy} (${activeFormApproval.approvedDate ?? ''})`
                 : ''}
@@ -1690,7 +1688,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>አዲስ መዝግብ</span>
+                  <span>{translateUi("አዲስ መዝግብ")}</span>
                 </button>
                 <button
                   type="button"
@@ -1700,11 +1698,11 @@ export const OrganizationFormsModule: React.FC = () => {
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border px-3 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                     quickAddOpen
-                      ? 'border-brand-primary bg-brand-primary-soft dark:bg-brand-primary/20 text-brand-primary dark:text-brand-primary-light'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? "border-brand-primary bg-brand-primary-soft dark:bg-brand-primary/20 text-brand-primary dark:text-brand-primary-light"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
-                  <span>ፈጣን መሙያ</span>
+                  <span>{translateUi("ፈጣን መሙያ")}</span>
                 </button>
                 <button
                   type="button"
@@ -1712,20 +1710,20 @@ export const OrganizationFormsModule: React.FC = () => {
                     void handleDownloadTemplate();
                   }}
                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
-                  title="የተዘጋጀ ባዶ የኤክሴል ቅጽ አውርድ"
+                  title={translateUi("የተዘጋጀ ባዶ የኤክሴል ቅጽ አውርድ")}
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-brand-primary dark:text-brand-primary-light" />
-                  <span>ባዶ የኤክሴል ቅጽ</span>
+                  <span>{translateUi("ባዶ የኤክሴል ቅጽ")}</span>
                 </button>
                 <button
                   type="button"
                   disabled={batchBusy}
                   onClick={() => importInputRef.current?.click()}
                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-                  title="ከኤክሴል ወይም ሰንጠረዥ ፋይል በብዛት አስገባ"
+                  title={translateUi("ከኤክሴል ወይም ሰንጠረዥ ፋይል በብዛት አስገባ")}
                 >
                   <FileUp className="h-3.5 w-3.5 text-brand-primary dark:text-brand-primary-light" />
-                  <span>ከኤክሴል አስገባ</span>
+                  <span>{translateUi("ከኤክሴል አስገባ")}</span>
                 </button>
                 <input
                   ref={importInputRef}
@@ -1751,15 +1749,15 @@ export const OrganizationFormsModule: React.FC = () => {
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                   activeFormApproval?.approved
-                    ? 'border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
-                    : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    ? "border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+                    : "bg-emerald-600 text-white hover:bg-emerald-700"
                 }`}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>
                   {activeFormApproval?.approved
-                    ? '✓ የጸደቀ (ማጽደቁን አንሳ)'
-                    : 'ቅጹን አጽድቅ (✓ የጸደቀ)'}
+                    ? translateUi("✓ የጸደቀ (ማጽደቁን አንሳ)")
+                    : translateUi("ቅጹን አጽድቅ (✓ የጸደቀ)")}
                 </span>
               </button>
             )}
@@ -1772,7 +1770,7 @@ export const OrganizationFormsModule: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/20 px-3.5 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary/15 dark:hover:bg-brand-primary/30 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>በኤክሴል አውርድ</span>
+              <span>{translateUi("በኤክሴል አውርድ")}</span>
             </button>
 
             <button
@@ -1783,7 +1781,7 @@ export const OrganizationFormsModule: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>ሁሉንም (1–8) በኤክሴል</span>
+              <span>{translateUi("ሁሉንም (1–8) በኤክሴል")}</span>
             </button>
 
             <button
@@ -1791,7 +1789,7 @@ export const OrganizationFormsModule: React.FC = () => {
               onClick={handleExportCsv}
               className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>በሰንጠረዥ ፋይል</span>
+              <span>{translateUi("በሰንጠረዥ ፋይል")}</span>
             </button>
           </div>
         </div>
@@ -1801,8 +1799,8 @@ export const OrganizationFormsModule: React.FC = () => {
           <div
             className={`flex items-center justify-between gap-2 rounded-[var(--radius-control)] border px-3.5 py-2 text-xs font-medium ${
               feedbackBanner.type === 'success'
-                ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                : 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
+                : "border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300"
             }`}
           >
             <span>{feedbackBanner.text}</span>
@@ -1810,7 +1808,7 @@ export const OrganizationFormsModule: React.FC = () => {
               type="button"
               onClick={() => setFeedbackBanner(null)}
               className="p-0.5 hover:opacity-70 cursor-pointer"
-              aria-label="መልዕክቱን ዝጋ"
+              aria-label={translateUi("መልዕክቱን ዝጋ")}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1827,14 +1825,14 @@ export const OrganizationFormsModule: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-brand-primary dark:text-brand-primary-light">
-                {activeMeta.shortLabel} — ሙሉ የፈጣን መሙያ ረድፍ
+                {translateUi(activeMeta.shortLabel)} {translateUi("— ሙሉ የፈጣን መሙያ ረድፍ")}
               </p>
               <button
                 type="button"
                 onClick={() => setQuickAddOpen(false)}
                 className="text-xs text-ink-muted-light dark:text-ink-muted-dark hover:underline cursor-pointer"
               >
-                ዝጋ
+                {translateUi("ዝጋ")}
               </button>
             </div>
 
@@ -1845,43 +1843,65 @@ export const OrganizationFormsModule: React.FC = () => {
                   required
                   value={fFullName}
                   onChange={(e) => setFFullName(e.target.value)}
-                  placeholder="ሙሉ ስም (ከነአያት) *"
+                  placeholder={translateUi(
+                    activeKey === 'form4'
+                      ? "ስም *"
+                      : "ሙሉ ስም (ከነአያት) *"
+                  )}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
+              )}
+
+              {activeKey === 'form4' && (
+                <>
+                  <input
+                    type="text"
+                    value={fFatherName}
+                    onChange={(e) => setFFatherName(e.target.value)}
+                    placeholder={translateUi("የአባት")}
+                    className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
+                  />
+                  <input
+                    type="text"
+                    value={fGrandfatherName}
+                    onChange={(e) => setFGrandfatherName(e.target.value)}
+                    placeholder={translateUi("የአያት")}
+                    className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
+                  />
+                </>
               )}
 
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A' ||
+                activeKey === 'form4' ||
                 activeKey === 'form6') && (
                 <select
                   value={fGender}
                   onChange={(e) => setFGender(e.target.value as 'ወ' | 'ሴ')}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 >
-                  <option value="ወ">ፆታ፦ ወ (ወንድ)</option>
-                  <option value="ሴ">ፆታ፦ ሴ (ሴት)</option>
+                  <option value="ወ">{translateUi("ፆታ፦ ወ (ወንድ)")}</option>
+                  <option value="ሴ">{translateUi("ፆታ፦ ሴ (ሴት)")}</option>
                 </select>
               )}
 
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A' ||
+                activeKey === 'form4' ||
                 activeKey === 'form5' ||
                 activeKey === 'form6') && (
                 <input
                   type="text"
                   value={fEthnicity}
                   onChange={(e) => setFEthnicity(e.target.value)}
-                  placeholder="ብሔር"
+                  placeholder={translateUi("ብሔር")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
 
               {(activeKey === 'form2' ||
-                activeKey === 'form4B' ||
                 activeKey === 'form6' ||
                 activeKey === 'form7') && (
                 <select
@@ -1900,24 +1920,24 @@ export const OrganizationFormsModule: React.FC = () => {
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A') && (
+                activeKey === 'form4') && (
                 <input
                   type="text"
                   value={fEduLevel}
                   onChange={(e) => setFEduLevel(e.target.value)}
-                  placeholder="የትምህርት ደረጃ"
+                  placeholder={translateUi("የትምህርት ደረጃ")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
 
               {(activeKey === 'form1' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A') && (
+                activeKey === 'form4') && (
                 <input
                   type="text"
                   value={fEduType}
                   onChange={(e) => setFEduType(e.target.value)}
-                  placeholder="የትምህርት ዓይነት"
+                  placeholder={translateUi("የትምህርት ዓይነት")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
@@ -1925,76 +1945,73 @@ export const OrganizationFormsModule: React.FC = () => {
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A') && (
+                activeKey === 'form4') && (
                 <input
                   type="text"
                   value={fWorkplace}
                   onChange={(e) => setFWorkplace(e.target.value)}
-                  placeholder="የሚሰራበት መ/ቤት"
+                  placeholder={translateUi("የሚሰራበት መ/ቤት")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
 
               {(activeKey === 'form1' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A' ||
-                activeKey === 'form4B' ||
+                activeKey === 'form4' ||
                 activeKey === 'form5' ||
                 activeKey === 'form6') && (
                 <input
                   type="text"
                   value={fRole}
                   onChange={(e) => setFRole(e.target.value)}
-                  placeholder="ኃላፊነት"
+                  placeholder={translateUi("ኃላፊነት")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
 
-              {(activeKey === 'form1' ||
-                activeKey === 'form4A' ||
-                activeKey === 'form4B') && (
+              {(activeKey === 'form1' || activeKey === 'form4') && (
                 <input
                   type="text"
                   value={fSalary}
                   onChange={(e) => setFSalary(e.target.value)}
-                  placeholder={activeKey === 'form4B' ? 'የተጣራ ደመወዝ' : 'ደመወዝ'}
+                  placeholder={translateUi("ደመወዝ")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
 
-              {activeKey === 'form4B' && (
+              {activeKey === 'form4' && (
                 <div className="flex items-center gap-1.5">
                   <input
                     type="text"
                     value={fPercent}
                     onChange={(e) => setFPercent(e.target.value)}
-                    placeholder="በመቶኛ (%)"
+                    placeholder={translateUi("የፓርቲ ክፍያ መጠን (%)")}
                     className="w-24 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
                     type="text"
                     value={fPaymentBirr}
                     onChange={(e) => setFPaymentBirr(e.target.value)}
-                    placeholder="ክፍያ በብር"
+                    placeholder={translateUi("የፓርቲ ክፍያ መጠን (በብር)")}
                     className="flex-1 min-w-0 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <button
                     type="button"
-                    onClick={handleAutoCalcForm4BPremium}
+                    onClick={handleAutoCalcForm4PartyFee}
                     className="rounded-[var(--radius-control)] border border-brand-primary/40 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft cursor-pointer shrink-0"
-                    title="ከደመወዝ እና ከፐርሰንት አስላ"
+                    title={translateUi("ከደመወዝ እና ከፐርሰንት አስላ")}
                   >
-                    አስላ
+                    {translateUi("አስላ")}
                   </button>
                 </div>
               )}
 
-              {(activeKey === 'form4A' || activeKey === 'form6') && (
+              {(activeKey === 'form4' || activeKey === 'form6') && (
                 <input
                   type="text"
                   value={fYear}
                   onChange={(e) => setFYear(e.target.value)}
-                  placeholder="የአባልነት ዘመን (ለምሳሌ 2018)"
+                  placeholder={translateUi("የአባልነት ዘመን (ለምሳሌ 2018)")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
@@ -2010,39 +2027,39 @@ export const OrganizationFormsModule: React.FC = () => {
                     }
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   >
-                    <option value="ሙሉ አባል">ሙሉ አባል</option>
-                    <option value="ዕጩ አባል">ዕጩ አባል</option>
+                    <option value="ሙሉ አባል">{translateUi("ሙሉ አባል")}</option>
+                    <option value="ዕጩ አባል">{translateUi("ዕጩ አባል")}</option>
                   </select>
                   <input
                     type="text"
                     value={fPaymentBirr}
                     onChange={(e) => setFPaymentBirr(e.target.value)}
-                    placeholder="ወርሃዊ ክፍያ (ብር)"
+                    placeholder={translateUi("ወርሃዊ ክፍያ (ብር)")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                 </>
               )}
 
-              {(activeKey === 'form1' || activeKey === 'form4B') && (
+              {activeKey === 'form1' && (
                 <input
                   type="text"
                   value={fAddress}
                   onChange={(e) => setFAddress(e.target.value)}
-                  placeholder="ክ/ከተማ፣ ወረዳና ቤት ቁጥር"
+                  placeholder={translateUi("ክ/ከተማ፣ ወረዳና ቤት ቁጥር")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
 
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
-                activeKey === 'form4B' ||
+                activeKey === 'form4' ||
                 activeKey === 'form5' ||
                 activeKey === 'form6') && (
                 <input
                   type="text"
                   value={fPhone}
                   onChange={(e) => setFPhone(e.target.value)}
-                  placeholder="ስልክ (+251-9...)"
+                  placeholder={translateUi("ስልክ (+251-9...)")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-tabular text-ink-light dark:text-ink-dark"
                 />
               )}
@@ -2052,7 +2069,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   type="date"
                   value={fDate}
                   onChange={(e) => setFDate(e.target.value)}
-                  aria-label="የተመለመለበት ቀን"
+                  aria-label={translateUi("የተመለመለበት ቀን")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
@@ -2063,28 +2080,28 @@ export const OrganizationFormsModule: React.FC = () => {
                     type="text"
                     value={fStrengths}
                     onChange={(e) => setFStrengths(e.target.value)}
-                    placeholder="ጠንካራ ጎን"
+                    placeholder={translateUi("ጠንካራ ጎን")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
                     type="text"
                     value={fWeaknesses}
                     onChange={(e) => setFWeaknesses(e.target.value)}
-                    placeholder="ደካማ ጎን"
+                    placeholder={translateUi("ደካማ ጎን")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
                     type="text"
                     value={fDecision}
                     onChange={(e) => setFDecision(e.target.value)}
-                    placeholder="የተሰጠ ውሳኔ"
+                    placeholder={translateUi("የተሰጠ ውሳኔ")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
                     type="date"
                     value={fDate}
                     onChange={(e) => setFDate(e.target.value)}
-                    aria-label="ውሳኔ የተሰጠበት ቀን"
+                    aria-label={translateUi("ውሳኔ የተሰጠበት ቀን")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                 </>
@@ -2095,7 +2112,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   type="text"
                   value={fMeetingTime}
                   onChange={(e) => setFMeetingTime(e.target.value)}
-                  placeholder="የግንኙነት ዕለትና ሰዓት"
+                  placeholder={translateUi("የግንኙነት ዕለትና ሰዓት")}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                 />
               )}
@@ -2107,7 +2124,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fForumType}
                     onChange={(e) => setFForumType(e.target.value)}
-                    placeholder="የመድረኩ ዓይነት *"
+                    placeholder={translateUi("የመድረኩ ዓይነት *")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
@@ -2123,7 +2140,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fExpected}
                     onChange={(e) => setFExpected(e.target.value)}
-                    placeholder="መገኘት የነበረባቸው"
+                    placeholder={translateUi("መገኘት የነበረባቸው")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
@@ -2132,7 +2149,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fAttended}
                     onChange={(e) => setFAttended(e.target.value)}
-                    placeholder="የተገኙ"
+                    placeholder={translateUi("የተገኙ")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                 </>
@@ -2145,7 +2162,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fTargetScope}
                     onChange={(e) => setFTargetScope(e.target.value)}
-                    placeholder="የታለመው ዘርፍ / ቤተሰብ *"
+                    placeholder={translateUi("የታለመው ዘርፍ / ቤተሰብ *")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
@@ -2153,7 +2170,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fFollowUpTopic}
                     onChange={(e) => setFFollowUpTopic(e.target.value)}
-                    placeholder="የክትትል ርዕሰ ጉዳይ *"
+                    placeholder={translateUi("የክትትል ርዕሰ ጉዳይ *")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
@@ -2168,7 +2185,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fResponsiblePerson}
                     onChange={(e) => setFResponsiblePerson(e.target.value)}
-                    placeholder="ኃላፊ *"
+                    placeholder={translateUi("ኃላፊ *")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   />
                   <input
@@ -2176,7 +2193,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     required
                     value={fFeedbackSummary}
                     onChange={(e) => setFFeedbackSummary(e.target.value)}
-                    placeholder="የግብረ-መልስ ማጠቃለያ *"
+                    placeholder={translateUi("የግብረ-መልስ ማጠቃለያ *")}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark sm:col-span-2"
                   />
                   <select
@@ -2191,9 +2208,9 @@ export const OrganizationFormsModule: React.FC = () => {
                     }
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
                   >
-                    <option value="በሂደት ላይ">በሂደት ላይ</option>
-                    <option value="ተጠናቋል">ተጠናቋል</option>
-                    <option value="ክትትል ያስፈልጋል">ክትትል ያስፈልጋል</option>
+                    <option value="በሂደት ላይ">{translateUi("በሂደት ላይ")}</option>
+                    <option value="ተጠናቋል">{translateUi("ተጠናቋል")}</option>
+                    <option value="ክትትል ያስፈልጋል">{translateUi("ክትትል ያስፈልጋል")}</option>
                   </select>
                 </>
               )}
@@ -2202,11 +2219,11 @@ export const OrganizationFormsModule: React.FC = () => {
             <div className="flex items-center justify-between gap-2 pt-1">
               {activeKey === 'form7' ? (
                 <span className="text-xs font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
-                  የተሳትፎ ምጣኔ፦ {calcForm7Pct}
+                  {translateUi("የተሳትፎ ምጣኔ፦")} {calcForm7Pct}
                 </span>
               ) : (
                 <span className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                  ከታች ባለው ሰንጠረዥ ላይ ረድፉን በቀጥታ ማስተካከልም ይችላሉ።
+                  {translateUi("ከታች ባለው ሰንጠረዥ ላይ ረድፉን በቀጥታ ማስተካከልም ይችላሉ።")}
                 </span>
               )}
               <button
@@ -2215,7 +2232,7 @@ export const OrganizationFormsModule: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>{submitting ? 'በማስቀመጥ ላይ...' : 'በሰንጠረዥ ጨምር'}</span>
+                <span>{submitting ? translateUi("በማስቀመጥ ላይ...") : translateUi("በሰንጠረዥ ጨምር")}</span>
               </button>
             </div>
           </form>
@@ -2229,7 +2246,7 @@ export const OrganizationFormsModule: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="በስም፣ በስልክ ወይም በመረጃ ፈልግ..."
+              placeholder={translateUi("በስም፣ በስልክ ወይም በመረጃ ፈልግ...")}
               className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             />
             {search && (
@@ -2237,7 +2254,7 @@ export const OrganizationFormsModule: React.FC = () => {
                 type="button"
                 onClick={() => setSearch('')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                aria-label="ፍለጋን አጽዳ"
+                aria-label={translateUi("ፍለጋን አጽዳ")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -2248,10 +2265,10 @@ export const OrganizationFormsModule: React.FC = () => {
             <select
               value={familyFilter}
               onChange={(e) => setFamilyFilter(e.target.value)}
-              aria-label="በቤተሰብ አጣራ"
+              aria-label={translateUi("በቤተሰብ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ቤተሰቦች</option>
+              <option value="ALL">{translateUi("ሁሉም ቤተሰቦች")}</option>
               {HIBRET_FAMILIES_META.map((fam) => (
                 <option key={fam.id} value={fam.nameAm}>
                   {fam.nameAm}
@@ -2266,12 +2283,12 @@ export const OrganizationFormsModule: React.FC = () => {
               onChange={(e) =>
                 setGenderFilter(e.target.value as 'ALL' | 'ወ' | 'ሴ')
               }
-              aria-label="በፆታ አጣራ"
+              aria-label={translateUi("በፆታ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ፆታ</option>
-              <option value="ወ">ወ (ወንድ)</option>
-              <option value="ሴ">ሴ (ሴት)</option>
+              <option value="ALL">{translateUi("ሁሉም ፆታ")}</option>
+              <option value="ወ">{translateUi("ወ (ወንድ)")}</option>
+              <option value="ሴ">{translateUi("ሴ (ሴት)")}</option>
             </select>
           )}
 
@@ -2282,12 +2299,12 @@ export const OrganizationFormsModule: React.FC = () => {
                 e.target.value as 'ALL' | 'APPROVED' | 'PENDING'
               )
             }
-            aria-label="በማጽደቅ ሁኔታ አጣራ"
+            aria-label={translateUi("በማጽደቅ ሁኔታ አጣራ")}
             className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
           >
-            <option value="ALL">ሁሉም የማጽደቅ ሁኔታ</option>
-            <option value="APPROVED">✓ የጸደቁ</option>
-            <option value="PENDING">በመጠባበቅ ላይ</option>
+            <option value="ALL">{translateUi("ሁሉም የማጽደቅ ሁኔታ")}</option>
+            <option value="APPROVED">{translateUi("✓ የጸደቁ")}</option>
+            <option value="PENDING">{translateUi("በመጠባበቅ ላይ")}</option>
           </select>
 
           {(search ||
@@ -2305,7 +2322,7 @@ export const OrganizationFormsModule: React.FC = () => {
               className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" />
-              <span>አጽዳ</span>
+              <span>{translateUi("አጽዳ")}</span>
             </button>
           )}
         </div>
@@ -2315,7 +2332,7 @@ export const OrganizationFormsModule: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft/40 dark:bg-brand-primary/15 px-3.5 py-2.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light">
               <span className="font-mono-tabular">
-                {selectedRowIds.length} ረድፎች ተመርጠዋል
+                {selectedRowIds.length} {translateUi("ረድፎች ተመርጠዋል")}
               </span>
               <button
                 type="button"
@@ -2325,7 +2342,7 @@ export const OrganizationFormsModule: React.FC = () => {
                 }}
                 className="underline hover:opacity-80 cursor-pointer"
               >
-                ምርጫ አጽዳ
+                {translateUi("ምርጫ አጽዳ")}
               </button>
             </div>
 
@@ -2338,7 +2355,7 @@ export const OrganizationFormsModule: React.FC = () => {
                 className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-brand-primary/30 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>የተመረጡትን በኤክሴል</span>
+                <span>{translateUi("የተመረጡትን በኤክሴል")}</span>
               </button>
 
               {isSupervisor && (
@@ -2352,7 +2369,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     className="inline-flex items-center gap-1 rounded-[var(--radius-control)] bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>የተመረጡትን አጽድቅ</span>
+                    <span>{translateUi("የተመረጡትን አጽድቅ")}</span>
                   </button>
                   <button
                     type="button"
@@ -2362,7 +2379,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     }}
                     className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
                   >
-                    <span>ማጽደቁን አንሳ</span>
+                    <span>{translateUi("ማጽደቁን አንሳ")}</span>
                   </button>
                 </>
               )}
@@ -2376,7 +2393,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 disabled:opacity-60 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>የተመረጡትን ሰርዝ</span>
+                    <span>{translateUi("የተመረጡትን ሰርዝ")}</span>
                   </button>
                 ) : (
                   <div className="inline-flex items-center gap-1.5">
@@ -2388,14 +2405,14 @@ export const OrganizationFormsModule: React.FC = () => {
                       }}
                       className="rounded-[var(--radius-control)] bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
                     >
-                      እርግጠኛ ነኝ ({selectedRowIds.length}) ሰርዝ
+                      {translateUi("እርግጠኛ ነኝ (")}{selectedRowIds.length}{translateUi(") ሰርዝ")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmBatchDelete(false)}
                       className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs text-ink-muted-light dark:text-ink-muted-dark cursor-pointer"
                     >
-                      ይቅር
+                      {translateUi("ይቅር")}
                     </button>
                   </div>
                 ))}
@@ -2407,37 +2424,39 @@ export const OrganizationFormsModule: React.FC = () => {
         {tableRows.length === 0 ? (
           <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
             {totalCount > 0
-              ? 'በገቡት ፍለጋ እና ማጣሪያ የተገኘ መረጃ የለም።'
-              : 'እስካሁን የተመዘገበ መረጃ የለም። አዲስ ረድፍ ለመጨመር «አዲስ መዝግብ»፣ «ፈጣን መሙያ» ወይም «ከኤክሴል አስገባ» የሚለውን ይጫኑ።'}
+              ? translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ መረጃ የለም።")
+              : translateUi("እስካሁን የተመዘገበ መረጃ የለም። አዲስ ረድፍ ለመጨመር «አዲስ መዝግብ»፣ «ፈጣን መሙያ» ወይም «ከኤክሴል አስገባ» የሚለውን ይጫኑ።")}
           </div>
         ) : (
           <div className="max-h-[68vh] overflow-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
+              <thead className="bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                 <tr>
-                  <th className="w-9 px-3 py-2.5 text-center">
-                    <input
-                      type="checkbox"
-                      checked={allVisibleSelected}
-                      onChange={toggleSelectAllVisible}
-                      aria-label="ሁሉንም የተጣሩ ረድፎች ምረጥ"
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
-                    />
+                  <th className="sticky top-0 z-10 w-9 bg-surface-light px-3 py-2.5 text-center dark:bg-slate-900">
+                    <label className="tap-target inline-flex shrink-0 items-center justify-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        aria-label={translateUi("ሁሉንም የተጣሩ ረድፎች ምረጥ")}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
+                      />
+                    </label>
                   </th>
                   {activeMeta.headers.map((h) => (
                     <th
                       key={h}
-                      className="px-3 py-2.5 font-semibold whitespace-nowrap"
+                      className="sticky top-0 z-10 bg-surface-light px-3 py-2.5 font-semibold whitespace-nowrap dark:bg-slate-900"
                     >
-                      {h}
+                      {activeKey === 'form4' ? translateUi(h) : h}
                     </th>
                   ))}
-                  <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                    የማጽደቅ ሁኔታ
+                  <th className="sticky top-0 z-10 bg-surface-light px-3 py-2.5 font-semibold whitespace-nowrap dark:bg-slate-900">
+                    {translateUi("የማጽደቅ ሁኔታ")}
                   </th>
                   {(canManageForms || isSupervisor) && (
-                    <th className="px-3 py-2.5 font-semibold text-right whitespace-nowrap">
-                      እርምጃ
+                    <th className="sticky top-0 z-10 bg-surface-light px-3 py-2.5 text-right font-semibold whitespace-nowrap dark:bg-slate-900">
+                      {translateUi("እርምጃ")}
                     </th>
                   )}
                 </tr>
@@ -2452,20 +2471,22 @@ export const OrganizationFormsModule: React.FC = () => {
                       key={row.id}
                       className={
                         isInlineEditing
-                          ? 'bg-brand-primary-soft/20 dark:bg-brand-primary/10'
+                          ? "bg-brand-primary-soft/20 dark:bg-brand-primary/10"
                           : isChecked
-                            ? 'bg-brand-primary-soft/10 dark:bg-brand-primary/5'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            ? "bg-brand-primary-soft/10 dark:bg-brand-primary/5"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                       }
                     >
                       <td className="px-3 py-2.5 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleSelectRow(row.id)}
-                          aria-label={`ረድፍ ${idx + 1} ምረጥ`}
-                          className="h-3.5 w-3.5 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
-                        />
+                        <label className="tap-target inline-flex shrink-0 items-center justify-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectRow(row.id)}
+                            aria-label={`ረድፍ ${idx + 1} ምረጥ`}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
+                          />
+                        </label>
                       </td>
                       <td className="px-3 py-2.5 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
                         {idx + 1}
@@ -2478,16 +2499,24 @@ export const OrganizationFormsModule: React.FC = () => {
                               startInlineEdit(row);
                             }
                           }}
-                          className="px-3 py-2.5 text-ink-light dark:text-ink-dark whitespace-nowrap"
+                          className={`px-3 py-2.5 whitespace-nowrap ${
+                            row.cellHighlights?.[cIdx] === 'pink'
+                              ? 'bg-rose-200 text-red-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : row.cellHighlights?.[cIdx] === 'red'
+                                ? 'font-semibold text-red-600 dark:text-red-400'
+                                : 'text-ink-light dark:text-ink-dark'
+                          }`}
                           title={
                             canManageForms && !isInlineEditing
-                              ? 'በቀጥታ ለማስተካከል ሁለት ጊዜ ይጫኑ'
+                              ? translateUi("በቀጥታ ለማስተካከል ሁለት ጊዜ ይጫኑ")
                               : undefined
                           }
                         >
                           {isInlineEditing
                             ? renderInlineEditorCell(cIdx, inlineCells[cIdx] ?? '')
-                            : cell}
+                            : activeKey === 'form4'
+                              ? formatForm4DisplayCell(cell, cIdx)
+                              : cell}
                         </td>
                       ))}
                       <td className="px-3 py-2.5 whitespace-nowrap">
@@ -2501,12 +2530,12 @@ export const OrganizationFormsModule: React.FC = () => {
                             }
                           >
                             <CheckCircle2 className="h-3 w-3" />
-                            <span>የጸደቀ</span>
+                            <span>{translateUi("የጸደቀ")}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                             <Clock className="h-3 w-3" />
-                            <span>በመጠባበቅ ላይ</span>
+                            <span>{translateUi("በመጠባበቅ ላይ")}</span>
                           </span>
                         )}
                       </td>
@@ -2523,14 +2552,14 @@ export const OrganizationFormsModule: React.FC = () => {
                                 className="inline-flex items-center gap-1 rounded bg-brand-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                               >
                                 <Check className="h-3 w-3" />
-                                <span>{inlineSaving ? '...' : 'አስቀምጥ'}</span>
+                                <span>{inlineSaving ? '...' : translateUi("አስቀምጥ")}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={cancelInlineEdit}
                                 className="rounded border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                               >
-                                ይቅር
+                                {translateUi("ይቅር")}
                               </button>
                             </div>
                           ) : (
@@ -2547,16 +2576,16 @@ export const OrganizationFormsModule: React.FC = () => {
                                   }}
                                   className={`rounded px-2 py-1 text-[11px] font-semibold cursor-pointer ${
                                     row.rowStatus === 'APPROVED'
-                                      ? 'border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                      ? "border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                      : "bg-emerald-600 text-white hover:bg-emerald-700"
                                   }`}
                                   title={
                                     row.rowStatus === 'APPROVED'
-                                      ? 'ማጽደቁን አንሳ'
-                                      : 'ረድፉን አጽድቅ'
+                                      ? translateUi("ማጽደቁን አንሳ")
+                                      : translateUi("ረድፉን አጽድቅ")
                                   }
                                 >
-                                  {row.rowStatus === 'APPROVED' ? 'አንሳ' : '✓ አጽድቅ'}
+                                  {row.rowStatus === 'APPROVED' ? translateUi("አንሳ") : translateUi("✓ አጽድቅ")}
                                 </button>
                               )}
                               {canManageForms && (
@@ -2565,16 +2594,16 @@ export const OrganizationFormsModule: React.FC = () => {
                                     type="button"
                                     onClick={() => startInlineEdit(row)}
                                     className="rounded px-1.5 py-1 text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-brand-primary/20 cursor-pointer"
-                                    title="በሰንጠረዡ ውስጥ ቀጥታ አስተካክል"
+                                    title={translateUi("በሰንጠረዡ ውስጥ ቀጥታ አስተካክል")}
                                   >
-                                    ቀጥታ
+                                    {translateUi("ቀጥታ")}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openEditRowModal(row.id)}
                                     className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-brand-primary dark:hover:bg-slate-800 cursor-pointer"
-                                    aria-label="በመስኮት አስተካክል"
-                                    title="በመስኮት አስተካክል"
+                                    aria-label={translateUi("በመስኮት አስተካክል")}
+                                    title={translateUi("በመስኮት አስተካክል")}
                                   >
                                     <Edit3 className="h-3.5 w-3.5" />
                                   </button>
@@ -2582,8 +2611,8 @@ export const OrganizationFormsModule: React.FC = () => {
                                     type="button"
                                     onClick={() => openDuplicateRowModal(row.id)}
                                     className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-brand-primary dark:hover:bg-slate-800 cursor-pointer"
-                                    aria-label="ረድፉን ቅዳ"
-                                    title="ቅዳና አዲስ መዝግብ"
+                                    aria-label={translateUi("ረድፉን ቅዳ")}
+                                    title={translateUi("ቅዳና አዲስ መዝግብ")}
                                   >
                                     <Copy className="h-3.5 w-3.5" />
                                   </button>
@@ -2593,8 +2622,8 @@ export const OrganizationFormsModule: React.FC = () => {
                                       void deleteFormRow(activeKey, row.id);
                                     }}
                                     className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                                    aria-label="ረድፉን ሰርዝ"
-                                    title="ሰርዝ"
+                                    aria-label={translateUi("ረድፉን ሰርዝ")}
+                                    title={translateUi("ሰርዝ")}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -2628,14 +2657,14 @@ export const OrganizationFormsModule: React.FC = () => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                {activeMeta.shortLabel} —{' '}
-                {editingRowId ? 'መረጃ ማስተካከያ' : 'አዲስ መረጃ መመዝገቢያ'}
+                {translateUi(activeMeta.shortLabel)} —{' '}
+                {editingRowId ? translateUi("መረጃ ማስተካከያ") : translateUi("አዲስ መረጃ መመዝገቢያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2650,7 +2679,11 @@ export const OrganizationFormsModule: React.FC = () => {
               {activeKey !== 'form7' && activeKey !== 'form8' && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ሙሉ ስም (ከነአያት)
+                    {translateUi(
+                      activeKey === 'form4'
+                        ? "ስም"
+                        : "ሙሉ ስም (ከነአያት)"
+                    )}
                   </label>
                   <input
                     type="text"
@@ -2662,28 +2695,49 @@ export const OrganizationFormsModule: React.FC = () => {
                 </div>
               )}
 
+              {activeKey === 'form4' && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={fFatherName}
+                    onChange={(e) => setFFatherName(e.target.value)}
+                    aria-label={translateUi("የአባት")}
+                    placeholder={translateUi("የአባት")}
+                    className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark"
+                  />
+                  <input
+                    type="text"
+                    value={fGrandfatherName}
+                    onChange={(e) => setFGrandfatherName(e.target.value)}
+                    aria-label={translateUi("የአያት")}
+                    placeholder={translateUi("የአያት")}
+                    className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark"
+                  />
+                </div>
+              )}
+
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A' ||
+                activeKey === 'form4' ||
                 activeKey === 'form6') && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ፆታ
+                      {translateUi("ፆታ")}
                     </label>
                     <select
                       value={fGender}
                       onChange={(e) => setFGender(e.target.value as 'ወ' | 'ሴ')}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                     >
-                      <option value="ወ">ወ (ወንድ)</option>
-                      <option value="ሴ">ሴ (ሴት)</option>
+                      <option value="ወ">{translateUi("ወ (ወንድ)")}</option>
+                      <option value="ሴ">{translateUi("ሴ (ሴት)")}</option>
                     </select>
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ብሔር
+                      {translateUi("ብሔር")}
                     </label>
                     <input
                       type="text"
@@ -2699,7 +2753,7 @@ export const OrganizationFormsModule: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ብሔር
+                      {translateUi("ብሔር")}
                     </label>
                     <input
                       type="text"
@@ -2710,7 +2764,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የግንኙነት ዕለትና ሰዓት
+                      {translateUi("የግንኙነት ዕለትና ሰዓት")}
                     </label>
                     <input
                       type="text"
@@ -2725,24 +2779,24 @@ export const OrganizationFormsModule: React.FC = () => {
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A') && (
+                activeKey === 'form4') && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የትምህርት ደረጃ
+                      {translateUi("የትምህርት ደረጃ")}
                     </label>
                     <input
                       type="text"
                       value={fEduLevel}
                       onChange={(e) => setFEduLevel(e.target.value)}
-                      placeholder="ለምሳሌ፦ ዲግሪ"
+                      placeholder={translateUi("ለምሳሌ፦ ዲግሪ")}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                     />
                   </div>
                   {activeKey !== 'form2' && (
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የትምህርት ዓይነት
+                        {translateUi("የትምህርት ዓይነት")}
                       </label>
                       <input
                         type="text"
@@ -2758,11 +2812,11 @@ export const OrganizationFormsModule: React.FC = () => {
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
                 activeKey === 'form3' ||
-                activeKey === 'form4A') && (
+                activeKey === 'form4') && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የሚሰራበት መ/ቤት
+                      {translateUi("የሚሰራበት መ/ቤት")}
                     </label>
                     <input
                       type="text"
@@ -2774,7 +2828,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   {activeKey !== 'form2' && (
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        ኃላፊነት
+                        {translateUi("ኃላፊነት")}
                       </label>
                       <input
                         type="text"
@@ -2787,30 +2841,28 @@ export const OrganizationFormsModule: React.FC = () => {
                 </div>
               )}
 
-              {(activeKey === 'form4B' ||
-                activeKey === 'form5' ||
+              {(activeKey === 'form5' ||
                 activeKey === 'form6') && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    በድርጅት / በሕብረቱ ያለው ኃላፊነት
+                    {translateUi("በድርጅት / በሕብረቱ ያለው ኃላፊነት")}
                   </label>
                   <input
                     type="text"
                     value={fRole}
                     onChange={(e) => setFRole(e.target.value)}
-                    placeholder="ለምሳሌ፦ አባል / ሰብሳቢ"
+                    placeholder={translateUi("ለምሳሌ፦ አባል / ሰብሳቢ")}
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                   />
                 </div>
               )}
 
               {(activeKey === 'form2' ||
-                activeKey === 'form4B' ||
                 activeKey === 'form6' ||
                 activeKey === 'form7') && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ቤተሰብ
+                    {translateUi("ቤተሰብ")}
                   </label>
                   <select
                     value={fFamily}
@@ -2831,7 +2883,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        ጠንካራ ጎን
+                        {translateUi("ጠንካራ ጎን")}
                       </label>
                       <input
                         type="text"
@@ -2842,7 +2894,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        ደካማ ጎን
+                        {translateUi("ደካማ ጎን")}
                       </label>
                       <input
                         type="text"
@@ -2855,7 +2907,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የተሰጠ ውሳኔ
+                        {translateUi("የተሰጠ ውሳኔ")}
                       </label>
                       <input
                         type="text"
@@ -2866,7 +2918,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        ውሳኔ የተሰጠበት ቀን
+                        {translateUi("ውሳኔ የተሰጠበት ቀን")}
                       </label>
                       <input
                         type="date"
@@ -2879,27 +2931,25 @@ export const OrganizationFormsModule: React.FC = () => {
                 </div>
               )}
 
-              {(activeKey === 'form1' ||
-                activeKey === 'form4A' ||
-                activeKey === 'form4B') && (
+              {(activeKey === 'form1' || activeKey === 'form4') && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      {activeKey === 'form4B' ? 'የተጣራ ደመወዝ' : 'ደመወዝ'}
+                      {translateUi("ደመወዝ")}
                     </label>
                     <input
                       type="text"
                       value={fSalary}
                       onChange={(e) => setFSalary(e.target.value)}
-                      placeholder="ለምሳሌ፦ 9,046"
+                      placeholder={translateUi("ለምሳሌ፦ 9,046")}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                     />
                   </div>
-                  {activeKey === 'form4B' && (
+                  {activeKey === 'form4' && (
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
                         <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                          በመቶኛ (%)
+                          {translateUi("የፓርቲ ክፍያ መጠን (%)")}
                         </label>
                         <input
                           type="text"
@@ -2910,13 +2960,13 @@ export const OrganizationFormsModule: React.FC = () => {
                       </div>
                       <div className="space-y-1">
                         <label className="flex items-center justify-between text-xs font-semibold text-ink-light dark:text-ink-dark">
-                          <span>ክፍያ በብር</span>
+                          <span>{translateUi("የፓርቲ ክፍያ መጠን (በብር)")}</span>
                           <button
                             type="button"
-                            onClick={handleAutoCalcForm4BPremium}
+                            onClick={handleAutoCalcForm4PartyFee}
                             className="text-[10px] font-bold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                           >
-                            አስላ
+                            {translateUi("አስላ")}
                           </button>
                         </label>
                         <input
@@ -2928,19 +2978,6 @@ export const OrganizationFormsModule: React.FC = () => {
                       </div>
                     </div>
                   )}
-                  {activeKey === 'form4A' && (
-                    <div className="space-y-1">
-                      <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የአባልነት ዘመን
-                      </label>
-                      <input
-                        type="text"
-                        value={fYear}
-                        onChange={(e) => setFYear(e.target.value)}
-                        className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
-                      />
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -2948,7 +2985,7 @@ export const OrganizationFormsModule: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የአባልነት ዘመን
+                      {translateUi("የአባልነት ዘመን")}
                     </label>
                     <input
                       type="text"
@@ -2959,7 +2996,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የአባል ሁኔታ
+                      {translateUi("የአባል ሁኔታ")}
                     </label>
                     <select
                       value={fMemberStatus}
@@ -2970,13 +3007,13 @@ export const OrganizationFormsModule: React.FC = () => {
                       }
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                     >
-                      <option value="ሙሉ አባል">ሙሉ አባል</option>
-                      <option value="ዕጩ አባል">ዕጩ አባል</option>
+                      <option value="ሙሉ አባል">{translateUi("ሙሉ አባል")}</option>
+                      <option value="ዕጩ አባል">{translateUi("ዕጩ አባል")}</option>
                     </select>
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ወርሃዊ ክፍያ (ብር)
+                      {translateUi("ወርሃዊ ክፍያ (ብር)")}
                     </label>
                     <input
                       type="text"
@@ -2993,7 +3030,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የመድረኩ ዓይነት
+                        {translateUi("የመድረኩ ዓይነት")}
                       </label>
                       <input
                         type="text"
@@ -3005,7 +3042,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የተካሄደበት ቀን
+                        {translateUi("የተካሄደበት ቀን")}
                       </label>
                       <input
                         type="date"
@@ -3019,7 +3056,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        መገኘት የነበረባቸው
+                        {translateUi("መገኘት የነበረባቸው")}
                       </label>
                       <input
                         type="number"
@@ -3032,7 +3069,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የተገኙ አባላት
+                        {translateUi("የተገኙ አባላት")}
                       </label>
                       <input
                         type="number"
@@ -3045,7 +3082,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     </div>
                   </div>
                   <p className="text-xs font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
-                    የሚሰላው የተሳትፎ ምጣኔ፦ {calcForm7Pct}
+                    {translateUi("የሚሰላው የተሳትፎ ምጣኔ፦")} {calcForm7Pct}
                   </p>
                 </div>
               )}
@@ -3055,20 +3092,20 @@ export const OrganizationFormsModule: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የታለመው ዘርፍ / ቤተሰብ
+                        {translateUi("የታለመው ዘርፍ / ቤተሰብ")}
                       </label>
                       <input
                         type="text"
                         required
                         value={fTargetScope}
                         onChange={(e) => setFTargetScope(e.target.value)}
-                        placeholder="ለምሳሌ፦ ሕዳሴ ቤተሰብ / የአደረጃጀት ዘርፍ"
+                        placeholder={translateUi("ለምሳሌ፦ ሕዳሴ ቤተሰብ / የአደረጃጀት ዘርፍ")}
                         className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                       />
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        ቀን
+                        {translateUi("ቀን")}
                       </label>
                       <input
                         type="date"
@@ -3082,7 +3119,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የክትትል ርዕሰ ጉዳይ
+                        {translateUi("የክትትል ርዕሰ ጉዳይ")}
                       </label>
                       <input
                         type="text"
@@ -3094,7 +3131,7 @@ export const OrganizationFormsModule: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        ኃላፊ
+                        {translateUi("ኃላፊ")}
                       </label>
                       <input
                         type="text"
@@ -3107,7 +3144,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የግብረ-መልስ ማጠቃለያ
+                      {translateUi("የግብረ-መልስ ማጠቃለያ")}
                     </label>
                     <textarea
                       rows={2}
@@ -3119,7 +3156,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ሁኔታ
+                      {translateUi("ሁኔታ")}
                     </label>
                     <select
                       value={fForm8Status}
@@ -3133,18 +3170,18 @@ export const OrganizationFormsModule: React.FC = () => {
                       }
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                     >
-                      <option value="በሂደት ላይ">በሂደት ላይ</option>
-                      <option value="ተጠናቋል">ተጠናቋል</option>
-                      <option value="ክትትል ያስፈልጋል">ክትትል ያስፈልጋል</option>
+                      <option value="በሂደት ላይ">{translateUi("በሂደት ላይ")}</option>
+                      <option value="ተጠናቋል">{translateUi("ተጠናቋል")}</option>
+                      <option value="ክትትል ያስፈልጋል">{translateUi("ክትትል ያስፈልጋል")}</option>
                     </select>
                   </div>
                 </div>
               )}
 
-              {(activeKey === 'form1' || activeKey === 'form4B') && (
+              {activeKey === 'form1' && (
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ክ/ከተማ፣ ወረዳና ቤት ቁጥር
+                    {translateUi("ክ/ከተማ፣ ወረዳና ቤት ቁጥር")}
                   </label>
                   <input
                     type="text"
@@ -3157,13 +3194,13 @@ export const OrganizationFormsModule: React.FC = () => {
 
               {(activeKey === 'form1' ||
                 activeKey === 'form2' ||
-                activeKey === 'form4B' ||
+                activeKey === 'form4' ||
                 activeKey === 'form5' ||
                 activeKey === 'form6') && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ስልክ ቁጥር
+                      {translateUi("ስልክ ቁጥር")}
                     </label>
                     <input
                       type="text"
@@ -3176,7 +3213,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   {activeKey === 'form2' && (
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                        የተመለመለበት ቀን
+                        {translateUi("የተመለመለበት ቀን")}
                       </label>
                       <input
                         type="date"
@@ -3195,7 +3232,7 @@ export const OrganizationFormsModule: React.FC = () => {
                   onClick={() => setModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
@@ -3203,10 +3240,10 @@ export const OrganizationFormsModule: React.FC = () => {
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
                   {submitting
-                    ? 'በማስቀመጥ ላይ...'
+                    ? translateUi("በማስቀመጥ ላይ...")
                     : editingRowId
-                      ? 'ለውጦችን አስቀምጥ'
-                      : 'መዝግብ'}
+                      ? translateUi("ለውጦችን አስቀምጥ")
+                      : translateUi("መዝግብ")}
                 </button>
               </div>
             </form>

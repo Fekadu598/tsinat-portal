@@ -17,6 +17,19 @@ export type NewsCommitteeId =
 
 export type FamilyId = 1 | 2 | 3 | 4;
 
+export type LoginTargetType = 'oversight' | 'sector' | 'family';
+
+export type LoginTargetKey =
+  | 'chairperson'
+  | 'vice_chairperson'
+  | 'politics'
+  | 'organization'
+  | 'finance'
+  | 'hidasse'
+  | 'birhan'
+  | 'abirhot'
+  | 'bekur_lij';
+
 export type Sector = 'Politics' | 'Organization' | 'Finance';
 
 export type Language = 'AM' | 'OM' | 'EN';
@@ -299,29 +312,23 @@ export interface Form3Row extends FormRowApprovalFields {
   decisionDate: string;
 }
 
-export interface Form4ARow extends FormRowApprovalFields {
+export interface Form4Row extends FormRowApprovalFields {
   id: string;
-  fullName: string;
-  gender: 'ወ' | 'ሴ';
+  index: string;
+  name: string;
+  fatherName: string;
+  grandfatherName: string;
+  phone: string;
+  gender: string;
   ethnicity: string;
   educationLevel: string;
   educationType: string;
   workplace: string;
   responsibility: string;
   salary: string;
+  partyFeeBirr: string;
+  partyFeePercent: string;
   membershipYear: string;
-}
-
-export interface Form4BRow extends FormRowApprovalFields {
-  id: string;
-  fullName: string;
-  organizedFamily: string;
-  partyResponsibility: string;
-  netSalary: string;
-  paymentPercent: string;
-  paymentBirr: string;
-  address: string;
-  phone: string;
 }
 
 export interface Form5Row extends FormRowApprovalFields {

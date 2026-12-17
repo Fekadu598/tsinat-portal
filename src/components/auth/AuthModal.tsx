@@ -1,23 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  ChevronDown,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  X,
-} from 'lucide-react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ChevronDown, Eye, EyeOff, KeyRound, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import {
-  HIBRET_FAMILIES_META,
-  HIBRET_SECTORS_META,
-} from '../../data/hibretSeedData';
+import { useI18n } from '../../i18n/I18nContext';
+import { LanguageSwitcher } from '../../i18n/LanguageSwitcher';
 import type {
   CoordinatorSectorId,
   FamilyId,
   HibretAccount,
+  LoginTargetKey,
+  LoginTargetType,
 } from '../../types';
+import {
+  LOGIN_GROUPS,
+  LOGIN_TEXT,
+  type AccessCategory,
+  type LoginGroupId,
+  type TargetOption,
+} from './loginPanel.config';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -25,126 +24,102 @@ interface AuthModalProps {
   onAuthSuccess?: (account: HibretAccount) => void;
 }
 
-type AccessCategory =
-  | 'CHAIRPERSON'
-  | 'VICE_CHAIRPERSON'
-  | 'COORDINATOR'
-  | 'FAMILY_CHAIR';
-
-const SECTOR_BUTTON_LABELS: Record<CoordinatorSectorId, string> = {
-  politics: 'ፖለቲካ ዘርፍ',
-  organization: 'አደረጃጀት ዘርፍ',
-  finance: 'ፋይናንስ ዘርፍ',
-};
-
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onAuthSuccess,
 }) => {
-  const {
-    loginDirectory,
-    hasChairpersonPassword,
-    bootstrapChairperson,
-    loginWithAccount,
-  } = useApp();
+  const { loginDirectory, hasChairpersonPassword, bootstrapChairperson, loginWithAccount } = useApp();
+  const { t } = useI18n();
 
+  const [openGroup, setOpenGroup] = useState<LoginGroupId | null>('hibret');
   const [category, setCategory] = useState<AccessCategory>('CHAIRPERSON');
-  const [selectedSectorId, setSelectedSectorId] =
-    useState<CoordinatorSectorId>('politics');
-  const [selectedFamilyId, setSelectedFamilyId] = useState<FamilyId | null>(null);
-  const [openGroup, setOpenGroup] = useState<'chair' | 'sectors' | 'families' | null>('chair');
+  const [selectedSectorId, setSelectedSectorId] = useState<CoordinatorSectorId>('politics');
+  const [selectedFamilyId, setSelectedFamilyId] = useState<FamilyId>(1);
+  const [selectedLabelKey, setSelectedLabelKey] = useState(LOGIN_GROUPS[0].options[0].labelKey);
+  const [selectedPasscodeLabelKey, setSelectedPasscodeLabelKey] = useState(
+    LOGIN_GROUPS[0].options[0].passcodeLabelKey
+  );
+  const [selectedKey, setSelectedKey] = useState('chair');
+  const [selectedTargetType, setSelectedTargetType] = useState<LoginTargetType>(
+    LOGIN_GROUPS[0].options[0].targetType
+  );
+  const [selectedTargetKey, setSelectedTargetKey] = useState<LoginTargetKey>(
+    LOGIN_GROUPS[0].options[0].targetKey
+  );
+
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // First-run Chairperson password setup state
   const [setupPassword, setSetupPassword] = useState('');
   const [setupConfirm, setSetupConfirm] = useState('');
   const [showSetupPassword, setShowSetupPassword] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      setPassword('');
-      setError('');
-      setOpenGroup('chair');
-    }
+    if (!isOpen) return;
+    setError('');
+    setPassword('');
+    setSetupPassword('');
+    setSetupConfirm('');
+    setOpenGroup('hibret');
   }, [isOpen]);
 
-  const matchingAccounts = useMemo(() => {
-    return loginDirectory.filter((acc) => {
-      if (category === 'CHAIRPERSON') return acc.role === 'CHAIRPERSON';
-      if (category === 'VICE_CHAIRPERSON')
-        return acc.role === 'VICE_CHAIRPERSON';
-      if (category === 'COORDINATOR')
-        return acc.role === 'COORDINATOR' && acc.sectorId === selectedSectorId;
-      if (category === 'FAMILY_CHAIR') {
-        if (!selectedFamilyId) return false;
-        return acc.role === 'FAMILY_CHAIR' && acc.familyId === selectedFamilyId;
-      }
-      return false;
-    });
-  }, [loginDirectory, category, selectedSectorId, selectedFamilyId]);
-
-  const selectedAccount = matchingAccounts[0];
-  const selectedFamily = useMemo(
-    () => HIBRET_FAMILIES_META.find((fam) => fam.id === selectedFamilyId) ?? null,
-    [selectedFamilyId]
-  );
-  const selectedSector = useMemo(
-    () => HIBRET_SECTORS_META.find((sec) => sec.id === selectedSectorId) ?? null,
-    [selectedSectorId]
+  const selectedAccount = useMemo(
+    () =>
+      loginDirectory.find((acc) => {
+        if (category === 'CHAIRPERSON') return acc.role === 'CHAIRPERSON';
+        if (category === 'VICE_CHAIRPERSON') return acc.role === 'VICE_CHAIRPERSON';
+        if (category === 'COORDINATOR') return acc.role === 'COORDINATOR' && acc.sectorId === selectedSectorId;
+        if (category === 'FAMILY_CHAIR') return acc.role === 'FAMILY_CHAIR' && acc.familyId === selectedFamilyId;
+        return false;
+      }),
+    [loginDirectory, category, selectedSectorId, selectedFamilyId]
   );
 
-  const selectedChairLabel =
-    category === 'CHAIRPERSON'
-      ? 'ዋና ሰብሳቢ'
-      : category === 'VICE_CHAIRPERSON'
-        ? 'ምክትል ሰብሳቢ'
-        : null;
-  const selectedSectorLabel =
-    category === 'COORDINATOR' && selectedSector
-      ? SECTOR_BUTTON_LABELS[selectedSector.id]
-      : null;
-  const selectedFamilyLabel =
-    category === 'FAMILY_CHAIR' && selectedFamily ? selectedFamily.nameAm : null;
+  const selectedLabel = t(selectedLabelKey);
+  const passcodeLabel = t(selectedPasscodeLabelKey);
 
-  const toggleGroup = (group: 'chair' | 'sectors' | 'families') => {
+  const applyOption = (option: TargetOption) => {
+    setCategory(option.category);
+    if (option.category === 'COORDINATOR') setSelectedSectorId(option.sectorId);
+    if (option.category === 'FAMILY_CHAIR') setSelectedFamilyId(option.familyId);
+    setSelectedLabelKey(option.labelKey);
+    setSelectedPasscodeLabelKey(option.passcodeLabelKey);
+    setSelectedKey(option.key);
+    setSelectedTargetType(option.targetType);
+    setSelectedTargetKey(option.targetKey);
+    setError('');
+    setPassword('');
+  };
+
+  const handleGroupHeader = (group: LoginGroupId) => {
     setOpenGroup((current) => (current === group ? null : group));
     setError('');
   };
 
-  if (!isOpen) return null;
-
-  const selectRole = (
-    nextCategory: AccessCategory,
-    opts?: { sectorId?: CoordinatorSectorId; familyId?: FamilyId }
-  ) => {
-    setCategory(nextCategory);
-    if (opts?.sectorId) setSelectedSectorId(opts.sectorId);
-    if (opts?.familyId) setSelectedFamilyId(opts.familyId);
+  const onSelect = (option: TargetOption) => {
+    applyOption(option);
     setOpenGroup(null);
-    setPassword('');
-    setError('');
   };
 
   const handleBootstrapChair = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (setupPassword.length < 6) {
-      setError('የዋና ሰብሳቢ የይለፍ ቃል ቢያንስ 6 ቁምፊዎች መሆን አለበት።');
+      setError(LOGIN_TEXT.errorPasswordLength);
       return;
     }
     if (setupPassword !== setupConfirm) {
-      setError('የይለፍ ቃሉ እና ማረጋገጫው አይመሳሰሉም።');
+      setError(LOGIN_TEXT.errorPasswordMismatch);
       return;
     }
     setSubmitting(true);
     const res = await bootstrapChairperson(setupPassword);
     setSubmitting(false);
     if (!res.ok) {
-      setError(res.error || 'የመጀመሪያ የይለፍ ቃል ማዘጋጀት አልተቻለም።');
+      setError(res.error || LOGIN_TEXT.errorPasswordLength);
       return;
     }
     setSetupPassword('');
@@ -156,23 +131,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!selectedAccount) {
-      setError('ለተመረጠው ክፍል የተመዘገበ መለያ የለም።');
+    if (!selectedTargetKey) {
+      setError(LOGIN_TEXT.errorSelectTarget);
+      return;
+    }
+    if (!password.trim()) {
+      setError(LOGIN_TEXT.errorEnterPasscode);
       return;
     }
     setSubmitting(true);
     const res = await loginWithAccount({
-      accountId: selectedAccount.id,
+      accountId: selectedAccount?.id,
       password,
+      targetType: selectedTargetType,
+      targetKey: selectedTargetKey,
       expectedRole: category,
-      expectedSectorId:
-        category === 'COORDINATOR' ? selectedSectorId : undefined,
-      expectedFamilyId:
-        category === 'FAMILY_CHAIR' ? selectedFamilyId ?? undefined : undefined,
+      expectedSectorId: category === 'COORDINATOR' ? selectedSectorId : undefined,
+      expectedFamilyId: category === 'FAMILY_CHAIR' ? selectedFamilyId : undefined,
     });
     setSubmitting(false);
     if (!res.ok) {
-      setError(res.error || 'መግባት አልተቻለም።');
+      setError(res.error || LOGIN_TEXT.errorEnterPasscode);
       return;
     }
     setPassword('');
@@ -180,74 +159,81 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     onClose();
   };
 
-  const btnCls = (active: boolean) =>
-    `tap-target rounded-[var(--radius-control)] border px-3 py-2.5 text-[13px] font-semibold text-center transition-colors cursor-pointer ${
+  if (!isOpen) return null;
+
+  const optionBtn = (active: boolean) =>
+    `min-h-[44px] w-full rounded-[var(--radius-control)] border px-3 py-2.5 text-[13px] font-semibold text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
       active
-        ? 'border-brand-primary bg-brand-primary text-white shadow-xs'
-        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:border-brand-primary/50 hover:bg-brand-primary-soft/50 dark:hover:bg-slate-800'
+        ? 'border-brand-primary bg-brand-primary text-white shadow-sm'
+        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:border-brand-primary/40 hover:bg-brand-primary-soft/40 dark:hover:bg-slate-800'
     }`;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
+      aria-label={t(LOGIN_TEXT.login)}
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark shadow-2xl"
+        style={{ lineHeight: 1.65 }}
       >
         <div className="h-1.5 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
 
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/logo.webp"
-              alt="ጽናት ሕብረት"
-              className="h-9 w-9 rounded-full object-cover bg-white border border-slate-200 dark:border-slate-700"
-            />
-            <div>
-              <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                {!hasChairpersonPassword
-                  ? 'የዋና ሰብሳቢ መለያ ማስጀመሪያ'
-                  : 'መግቢያ'}
-              </h2>
-              <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                ወረዳ 12 «ጽናት ሕብረት»
-              </p>
+        <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/logo.webp"
+                alt={t(LOGIN_TEXT.brand)}
+                className="h-10 w-10 rounded-full object-cover bg-white border border-slate-200 dark:border-slate-700 shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light">
+                  {t(LOGIN_TEXT.brand)}
+                </p>
+                <h2
+                  className="font-display text-lg font-bold leading-tight text-ink-light dark:text-ink-dark"
+                  style={{ lineHeight: 1.35 }}
+                >
+                  {!hasChairpersonPassword
+                    ? t(LOGIN_TEXT.initialSetupTitle)
+                    : t(LOGIN_TEXT.login)}
+                </h2>
+                <p className="mt-0.5 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                  {t(LOGIN_TEXT.office)}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              aria-label={t(LOGIN_TEXT.close)}
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="tap-target inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            aria-label="ዝጋ"
-          >
-            <X className="h-5 w-5" />
-          </button>
+
+          <div className="mt-3">
+            <LanguageSwitcher />
+          </div>
         </div>
 
-        <div className="p-5 sm:p-6 max-h-[84vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 max-h-[78vh] overflow-y-auto">
           {!hasChairpersonPassword ? (
             <form onSubmit={handleBootstrapChair} className="space-y-4">
-              <div className="rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft/60 dark:bg-brand-primary/15 p-3 text-xs font-semibold text-brand-primary dark:text-brand-primary-light">
-                የዋና ሰብሳቢ መጀመሪያ የይለፍ ቃል ያዘጋጁ።
+              <div className="rounded-[var(--radius-control)] border border-brand-primary/20 bg-brand-primary-soft/60 dark:bg-brand-primary/10 px-3.5 py-3 text-sm font-medium text-brand-primary dark:text-brand-primary-light">
+                {t(LOGIN_TEXT.initialSetupIntro)}
               </div>
-
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300"
-                >
-                  {error}
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የዋና ሰብሳቢ የይለፍ ቃል (ቢያንስ 6 ቁምፊ)
-                </label>
+              {error && <InlineError message={error} />}
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold text-ink-light dark:text-ink-dark">
+                  {t(LOGIN_TEXT.newPassword)}
+                </span>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
@@ -256,290 +242,144 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     minLength={6}
                     value={setupPassword}
                     onChange={(e) => setSetupPassword(e.target.value)}
-                    placeholder="የይለፍ ቃል..."
-                    className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-2.5 pl-9 pr-10 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
+                    className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-2.5 pl-9 pr-11 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
+                    placeholder={t(LOGIN_TEXT.enterPasscode)}
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowSetupPassword((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                    aria-label={showSetupPassword ? 'ደብቅ' : 'አሳይ'}
+                    className="tap-target absolute right-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    aria-label={showSetupPassword ? t(LOGIN_TEXT.hide) : t(LOGIN_TEXT.show)}
                   >
-                    {showSetupPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
+                    {showSetupPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የይለፍ ቃሉን ያረጋግጡ
-                </label>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold text-ink-light dark:text-ink-dark">
+                  {t(LOGIN_TEXT.confirmPasscode)}
+                </span>
                 <input
                   type={showSetupPassword ? 'text' : 'password'}
                   required
                   minLength={6}
                   value={setupConfirm}
                   onChange={(e) => setSetupConfirm(e.target.value)}
-                  placeholder="በድጋሚ ያስገቡ..."
-                  className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
+                  className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
+                  placeholder={t(LOGIN_TEXT.confirmPasscode)}
+                  autoComplete="new-password"
                 />
-              </div>
-
+              </label>
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-[var(--radius-control)] bg-brand-primary py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
+                className="min-h-[44px] w-full rounded-[var(--radius-control)] bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {submitting ? 'በማስጀመር ላይ...' : 'አዘጋጅተው ይግቡ'}
+                {submitting ? t(LOGIN_TEXT.setupSubmitting) : t(LOGIN_TEXT.setupSubmit)}
               </button>
             </form>
           ) : (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div className="space-y-2">
-                {/* ሰብሳቢ */}
-                <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup('chair')}
-                    aria-expanded={openGroup === 'chair'}
-                    aria-controls="chair-selector-options"
-                    className={`flex w-full items-center justify-between gap-3 px-4 min-h-[48px] py-2.5 text-[14px] leading-[1.65] font-semibold text-left transition-colors cursor-pointer ${
-                      selectedChairLabel
-                        ? 'bg-brand-primary text-white'
-                        : 'text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800/80'
-                    }`}
-                  >
-                    <span className={selectedChairLabel ? 'text-white' : 'text-ink-light dark:text-ink-dark'}>ሰብሳቢ</span>
-                    <span className="ml-auto flex items-center gap-2 min-w-0">
-                      <span className={`truncate text-[12px] leading-[1.65] ${selectedChairLabel ? 'text-white/90' : 'text-ink-muted-light dark:text-ink-muted-dark'}`}>
-                        {selectedChairLabel ?? 'ይምረጡ...'}
-                      </span>
-                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-200 ${openGroup === 'chair' ? 'rotate-180' : ''} ${selectedChairLabel ? 'text-white/90' : 'text-slate-500'}`} />
-                    </span>
-                  </button>
-                  <div
-                    id="chair-selector-options"
-                    className={`grid transition-all duration-200 ease-out ${openGroup === 'chair' ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-                  >
-                    <div className="overflow-hidden border-t border-slate-200 dark:border-slate-700">
-                      {([
-                        { id: 'CHAIRPERSON' as const, label: 'ዋና ሰብሳቢ' },
-                        { id: 'VICE_CHAIRPERSON' as const, label: 'ምክትል ሰብሳቢ' },
-                      ]).map((opt) => {
-                        const isActive = category === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => selectRole(opt.id)}
-                            className={`flex w-full items-center justify-between gap-3 px-4 min-h-[48px] py-2.5 text-[14px] leading-[1.65] font-semibold text-left transition-colors cursor-pointer border-b last:border-b-0 border-slate-100 dark:border-slate-800 ${
-                              isActive
-                                ? 'bg-brand-primary text-white'
-                                : 'bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            {isActive && <span className="text-[11px] font-bold text-white/90">ተመርጧል</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* ዘርፎች */}
-                <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup('sectors')}
-                    aria-expanded={openGroup === 'sectors'}
-                    aria-controls="sector-selector-options"
-                    className={`flex w-full items-center justify-between gap-3 px-4 min-h-[48px] py-2.5 text-[14px] leading-[1.65] font-semibold text-left transition-colors cursor-pointer ${
-                      selectedSectorLabel
-                        ? 'bg-brand-primary text-white'
-                        : 'text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800/80'
-                    }`}
-                  >
-                    <span className={selectedSectorLabel ? 'text-white' : 'text-ink-light dark:text-ink-dark'}>ዘርፎች</span>
-                    <span className="ml-auto flex items-center gap-2 min-w-0">
-                      <span className={`truncate text-[12px] leading-[1.65] ${selectedSectorLabel ? 'text-white/90' : 'text-ink-muted-light dark:text-ink-muted-dark'}`}>
-                        {selectedSectorLabel ?? 'ዘርፍ ይምረጡ...'}
-                      </span>
-                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-200 ${openGroup === 'sectors' ? 'rotate-180' : ''} ${selectedSectorLabel ? 'text-white/90' : 'text-slate-500'}`} />
-                    </span>
-                  </button>
-                  <div
-                    id="sector-selector-options"
-                    className={`grid transition-all duration-200 ease-out ${openGroup === 'sectors' ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-                  >
-                    <div className="overflow-hidden border-t border-slate-200 dark:border-slate-700">
-                      {HIBRET_SECTORS_META.map((sec) => {
-                        const isActive = category === 'COORDINATOR' && selectedSectorId === sec.id;
-                        return (
-                          <button
-                            key={sec.id}
-                            type="button"
-                            onClick={() => selectRole('COORDINATOR', { sectorId: sec.id })}
-                            className={`flex w-full items-center justify-between gap-3 px-4 min-h-[48px] py-2.5 text-[14px] leading-[1.65] font-semibold text-left transition-colors cursor-pointer border-b last:border-b-0 border-slate-100 dark:border-slate-800 ${
-                              isActive
-                                ? 'bg-brand-primary text-white'
-                                : 'bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            <span>{SECTOR_BUTTON_LABELS[sec.id]}</span>
-                            {isActive && <span className="text-[11px] font-bold text-white/90">ተመርጧል</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* ቤተሰቦች */}
-                <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup('families')}
-                    aria-haspopup="listbox"
-                    aria-expanded={openGroup === 'families'}
-                    aria-controls="family-selector-options"
-                    className={`flex w-full items-center justify-between gap-3 px-4 min-h-[48px] py-2.5 text-[14px] leading-[1.65] font-semibold text-left transition-colors cursor-pointer ${
-                      selectedFamilyLabel
-                        ? 'bg-brand-primary text-white'
-                        : 'text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800/80'
-                    }`}
-                  >
-                    <span className={selectedFamilyLabel ? 'text-white' : 'text-ink-light dark:text-ink-dark'}>ቤተሰቦች</span>
-                    <span className="ml-auto flex items-center gap-2 min-w-0">
-                      <span className={`truncate text-[12px] leading-[1.65] ${selectedFamilyLabel ? 'text-white/90' : 'text-ink-muted-light dark:text-ink-muted-dark'}`}>
-                        {selectedFamilyLabel ?? 'ቤተሰብ ይምረጡ...'}
-                      </span>
-                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-200 ${openGroup === 'families' ? 'rotate-180' : ''} ${selectedFamilyLabel ? 'text-white/90' : 'text-slate-500'}`} />
-                    </span>
-                  </button>
-
-                  <div
-                    id="family-selector-options"
-                    role="listbox"
-                    aria-label="ቤተሰቦች"
-                    className={`grid transition-all duration-200 ease-out ${
-                      openGroup === 'families' ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
-                  >
-                    <div className="overflow-hidden border-t border-slate-200 dark:border-slate-700">
-                      {HIBRET_FAMILIES_META.map((fam) => {
-                        const isActive =
-                          category === 'FAMILY_CHAIR' && selectedFamilyId === fam.id;
-                        return (
-                          <button
-                            key={fam.id}
-                            type="button"
-                            role="option"
-                            aria-selected={isActive}
-                            onClick={() => selectRole('FAMILY_CHAIR', { familyId: fam.id })}
-                            className={`flex w-full items-center justify-between gap-3 px-4 min-h-[48px] py-2.5 text-[14px] leading-[1.65] font-semibold text-left transition-colors cursor-pointer border-b last:border-b-0 border-slate-100 dark:border-slate-800 ${
-                              isActive
-                                ? 'bg-brand-primary text-white'
-                                : 'bg-white dark:bg-slate-900 text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            <span>{fam.nameAm}</span>
-                            {isActive && (
-                              <span className="text-[11px] font-bold text-white/90">ተመርጧል</span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-[var(--radius-control)] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {category === 'FAMILY_CHAIR' && !selectedFamilyId ? (
-                <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark p-3 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  እባክዎ ከላይ ከቤተሰቦች ዝርዝር ውስጥ ቤተሰብ ይምረጡ።
-                </div>
-              ) : !selectedAccount ? (
-                <div className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark p-3 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  ለዚህ ክፍል የተመዘገበ መለያ የለም። ዋና ሰብሳቢውን ያነጋግሩ።
-                </div>
-              ) : !selectedAccount.hasPassword ? (
-                <div className="rounded-[var(--radius-control)] border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                  <Lock className="h-4 w-4 shrink-0" />
-                  <span>
-                    ለዚህ ክፍል የጋራ የመግቢያ ኮድ ገና አልተመደበም። ዋና ወይም
-                    ምክትል ሰብሳቢ ኮዱን መመደብ ይችላሉ።
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="hibret-password-input"
-                      className="block text-xs font-semibold text-ink-light dark:text-ink-dark"
+                <p className="text-sm font-semibold text-ink-light dark:text-ink-dark">
+                  {t(LOGIN_TEXT.selectTarget)}
+                </p>
+                {LOGIN_GROUPS.map((group) => {
+                  const open = openGroup === group.id;
+                  return (
+                    <div
+                      key={group.id}
+                      className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/40 overflow-hidden"
                     >
-                      {category === 'CHAIRPERSON'
-                        ? 'የዋና ሰብሳቢ የይለፍ ቃል'
-                        : category === 'VICE_CHAIRPERSON'
-                          ? 'የምክትል ሰብሳቢ የይለፍ ቃል'
-                          : category === 'COORDINATOR'
-                            ? `የ${selectedSector ? SECTOR_BUTTON_LABELS[selectedSector.id] : 'ዘርፉ'} የይለፍ ቃል`
-                            : `የ${selectedFamily?.nameAm ?? 'ቤተሰቡ'} የይለፍ ቃል`}
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <input
-                        id="hibret-password-input"
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={
-                          category === 'CHAIRPERSON' ||
-                          category === 'VICE_CHAIRPERSON'
-                            ? 'የይለፍ ቃልዎን ያስገቡ...'
-                            : 'የክፍሉን የጋራ የይለፍ ቃል ያስገቡ...'
-                        }
-                        className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-2.5 pl-9 pr-10 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
-                      />
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                        aria-label={showPassword ? 'ደብቅ' : 'አሳይ'}
+                        onClick={() => handleGroupHeader(group.id)}
+                        className="flex min-h-[44px] w-full items-center justify-between gap-3 px-3.5 py-3 text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                        aria-expanded={open}
+                        aria-controls={`login-group-${group.id}`}
                       >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
+                        <span className="text-sm font-bold text-ink-light dark:text-ink-dark">
+                          {t(group.labelKey)}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`}
+                        />
                       </button>
+                      {open && (
+                        <div
+                          id={`login-group-${group.id}`}
+                          className="border-t border-slate-200 dark:border-slate-700 p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2"
+                        >
+                          {group.options.map((option) => (
+                            <button
+                              key={option.key}
+                              type="button"
+                              onClick={() => onSelect(option)}
+                              className={optionBtn(selectedKey === option.key)}
+                              aria-pressed={selectedKey === option.key}
+                            >
+                              {t(option.labelKey)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  );
+                })}
+              </div>
 
+              <div className="rounded-[var(--radius-control)] border border-brand-primary/15 bg-brand-primary-soft/40 dark:bg-brand-primary/10 px-3.5 py-3">
+                <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">
+                  {t(LOGIN_TEXT.selected)}
+                </p>
+                <p
+                  className="mt-0.5 text-sm font-bold text-brand-primary dark:text-brand-primary-light"
+                  style={{ lineHeight: 1.5 }}
+                >
+                  {selectedLabel}
+                </p>
+              </div>
+
+              {error && <InlineError message={error} />}
+
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold text-ink-light dark:text-ink-dark">
+                  {passcodeLabel}
+                </span>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError('');
+                    }}
+                    placeholder={t(LOGIN_TEXT.enterPasscode)}
+                    autoComplete="current-password"
+                    className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-2.5 pl-9 pr-12 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
+                    aria-label={passcodeLabel}
+                  />
                   <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-[var(--radius-control)] bg-brand-primary py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="tap-target absolute right-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    aria-label={showPassword ? t(LOGIN_TEXT.hide) : t(LOGIN_TEXT.show)}
+                    aria-pressed={showPassword}
                   >
-                    {submitting ? 'በማረጋገጥ ላይ...' : 'ግባ'}
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
-                </>
-              )}
+                </div>
+              </label>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-[44px] w-full rounded-[var(--radius-control)] bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {submitting ? t(LOGIN_TEXT.signingIn) : t(LOGIN_TEXT.signIn)}
+              </button>
             </form>
           )}
         </div>
@@ -547,3 +387,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     </div>
   );
 };
+
+function InlineError({ message }: { message: string }) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="alert"
+      aria-live="polite"
+      className="flex items-start gap-2 rounded-[var(--radius-control)] border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      <span style={{ lineHeight: 1.6 }}>{t(message)}</span>
+    </div>
+  );
+}

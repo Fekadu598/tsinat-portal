@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import { useI18n } from '../i18n/I18nContext';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -23,14 +24,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { PDFViewer } from '../components/common/PDFViewer';
-import { OrganizationFormsModule } from '../components/sectors/OrganizationFormsModule';
 import { useApp } from '../context/AppContext';
 import {
   HIBRET_FAMILIES_META,
   HIBRET_NEWS_COMMITTEES_META,
   HIBRET_SECTORS_META,
-} from '../data/hibretSeedData';
+} from '../data/hibretUiMetadata';
 import { fetchAuthorizedFileBlobUrl } from '../services/apiClient';
 import type {
   CommitteeMemberEntry,
@@ -56,6 +55,30 @@ interface SectorsPageProps {
   onOpenAuth: () => void;
 }
 
+const PDFViewer = lazy(() =>
+  import('../components/common/PDFViewer').then((module) => ({
+    default: module.PDFViewer,
+  }))
+);
+const OrganizationFormsModule = lazy(() =>
+  import('../components/sectors/OrganizationFormsModule').then((module) => ({
+    default: module.OrganizationFormsModule,
+  }))
+);
+
+const ModuleLoadingFallback: React.FC = () => {
+  const { t: translateUi } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="min-h-20 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-4 text-sm text-ink-muted-light dark:text-ink-muted-dark"
+    >
+      {translateUi('ገጹ በመጫን ላይ ነው...')}
+    </div>
+  );
+};
+
 const NEXT_STATUS: Record<SectorTaskStatus, SectorTaskStatus> = {
   'በመጠባበቅ ላይ': 'በሂደት ላይ',
   'በሂደት ላይ': 'ተጠናቋል',
@@ -79,6 +102,7 @@ interface DraftCommitteeMember {
 }
 
 export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
+  const { t: translateUi } = useI18n();
   const {
     currentAccount,
     isSupervisor,
@@ -369,7 +393,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         '',
         `ጠቅላላ ድምር (${filteredFinanceMembers.length} አባላት)`,
         financeFamilyFilter === 'ALL'
-          ? 'ሁሉም 4ቱ ቤተሰቦች'
+          ? translateUi("ሁሉም 4ቱ ቤተሰቦች")
           : HIBRET_FAMILIES_META.find((f) => f.id === financeFamilyFilter)
               ?.nameAm ?? '',
         '',
@@ -395,16 +419,16 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       await exportFormToExcel(
         {
           sheetName: 'የፋይናንስ_ክፍያ_ዝርዝር',
-          title: 'የጽናት ሕብረት — የፋይናንስ ክፍያ ዝርዝር በአባላት እና በቤተሰብ',
+          title: translateUi("የጽናት ሕብረት — የፋይናንስ ክፍያ ዝርዝር በአባላት እና በቤተሰብ"),
           approvalLine: `የአራቱ ቤተሰቦች ድምር ክፍያ፦ ${formatBirr(totalFinanceContribution.grandTotalBirr)}`,
           headers: ['ተ.ቁ', 'ስም ዝርዝር', 'ቤተሰብ', 'ስልክ ቁጥር', 'ክፍያ (ብር)'],
           rows,
         },
         'tsinat_finance_payments'
       );
-      notifySuccess('የክፍያ ዝርዝሩ በተሳካ ሁኔታ በኤክሴል ተወርዷል።');
+      notifySuccess(translateUi("የክፍያ ዝርዝሩ በተሳካ ሁኔታ በኤክሴል ተወርዷል።"));
     } catch {
-      notifyError('የክፍያ ዝርዝሩን በኤክሴል ማውረድ አልተቻለም።');
+      notifyError(translateUi("የክፍያ ዝርዝሩን በኤክሴል ማውረድ አልተቻለም።"));
     }
   };
 
@@ -416,12 +440,12 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         </div>
         <div className="space-y-1.5 max-w-md mx-auto">
           <h1 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
-            የዘርፎች እና የዜና ኮሚቴ ማህደር — የተገደበ መዳረሻ
+            {translateUi("የዘርፎች እና የዜና ኮሚቴ ማህደር — የተገደበ መዳረሻ")}
           </h1>
           <p className="text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark">
             {currentAccount
-              ? 'ይህ ክፍል ለሕብረቱ ዋና እና ምክትል ሰብሳቢዎች፣ ለ3ቱ ዘርፎች አስተባባሪዎች እና ለ3ቱ የዜና ኮሚቴ አባላት ብቻ የተዘጋጀ ነው።'
-              : 'የተመደበልዎትን የዘርፍ ወይም የዜና ኮሚቴ ገጽ ለማየት በመለያዎ ይግቡ።'}
+              ? translateUi("ይህ ክፍል ለሕብረቱ ዋና እና ምክትል ሰብሳቢዎች፣ ለ3ቱ ዘርፎች አስተባባሪዎች እና ለ3ቱ የዜና ኮሚቴ አባላት ብቻ የተዘጋጀ ነው።")
+              : translateUi("የተመደበልዎትን የዘርፍ ወይም የዜና ኮሚቴ ገጽ ለማየት በመለያዎ ይግቡ።")}
           </p>
         </div>
         {!currentAccount && (
@@ -431,7 +455,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer"
           >
             <LogIn className="h-4 w-4" />
-            <span>ግባ</span>
+            <span>{translateUi("ግባ")}</span>
           </button>
         )}
       </div>
@@ -475,13 +499,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         descriptionAm: taskDesc.trim() || taskTitle.trim(),
         dueDate: taskDue,
       });
-      notifySuccess('አዲሱ ተግባር በተሳካ ሁኔታ ተመዝግቧል።');
+      notifySuccess(translateUi("አዲሱ ተግባር በተሳካ ሁኔታ ተመዝግቧል።"));
       setTaskTitle('');
       setTaskDesc('');
       setTaskModalOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'ተግባሩን መመዝገብ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ተግባሩን መመዝገብ አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -505,7 +529,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
     if (!currentAccount || !docTitle.trim() || uploadingFile || submitting) return;
     setSubmitting(true);
     try {
-      const prefix = docScopeMode === 'COMMITTEE' ? 'ኮሚቴ' : 'ዘርፍ';
+      const prefix = docScopeMode === 'COMMITTEE' ? translateUi("ኮሚቴ") : translateUi("ዘርፍ");
       const code =
         docCode.trim() ||
         `ወ12/${prefix}/${String(documents.length + 1).padStart(3, '0')}/2018`;
@@ -535,7 +559,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         fileName: docFileName || `${code.replace(/\//g, '_')}.pdf`,
       });
 
-      notifySuccess('ሰነዱ በተሳካ ሁኔታ ተጭኗል።');
+      notifySuccess(translateUi("ሰነዱ በተሳካ ሁኔታ ተጭኗል።"));
       setDocTitle('');
       setDocCode('');
       setDocSummary('');
@@ -543,7 +567,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       setDocFileName('');
       setDocModalOpen(false);
     } catch (err) {
-      notifyError(err instanceof Error ? err.message : 'ሰነዱን መጫን አልተቻለም።');
+      notifyError(err instanceof Error ? err.message : translateUi("ሰነዱን መጫን አልተቻለም።"));
     } finally {
       setSubmitting(false);
     }
@@ -559,13 +583,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         titleAm: noteTitle.trim(),
         contentAm: noteContent.trim(),
       });
-      notifySuccess('የኮሚቴ ማስታወሻው በተሳካ ሁኔታ ተመዝግቧል።');
+      notifySuccess(translateUi("የኮሚቴ ማስታወሻው በተሳካ ሁኔታ ተመዝግቧል።"));
       setNoteTitle('');
       setNoteContent('');
       setNoteModalOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'ማስታወሻውን መመዝገብ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ማስታወሻውን መመዝገብ አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -585,14 +609,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         publishedToPublic: false,
         committeeId: activeCommitteeId,
       });
-      notifySuccess('ረቂቅ ዜናው በተሳካ ሁኔታ ተመዝግቧል።');
+      notifySuccess(translateUi("ረቂቅ ዜናው በተሳካ ሁኔታ ተመዝግቧል።"));
       setDraftNewsTitle('');
       setDraftNewsSummary('');
       setDraftNewsContent('');
       setDraftNewsModalOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'ረቂቅ ዜናውን መላክ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("ረቂቅ ዜናውን መላክ አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -658,13 +682,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       }
       notifySuccess(
         editingCommittee
-          ? 'የኮሚቴው መረጃ በተሳካ ሁኔታ ተዘምኗል።'
-          : 'አዲሱ ኮሚቴ በተሳካ ሁኔታ ተመዝግቧል።'
+          ? translateUi("የኮሚቴው መረጃ በተሳካ ሁኔታ ተዘምኗል።")
+          : translateUi("አዲሱ ኮሚቴ በተሳካ ሁኔታ ተመዝግቧል።")
       );
       setCommitteeModalOpen(false);
     } catch (err) {
       notifyError(
-        err instanceof Error ? err.message : 'የኮሚቴውን መረጃ ማስቀመጥ አልተቻለም።'
+        err instanceof Error ? err.message : translateUi("የኮሚቴውን መረጃ ማስቀመጥ አልተቻለም።")
       );
     } finally {
       setSubmitting(false);
@@ -681,7 +705,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light">
               <Newspaper className="h-4 w-4 shrink-0" />
-              <span>የተመደበልዎ የዜና ኮሚቴ መሥሪያ ገጽ ብቻ</span>
+              <span>{translateUi("የተመደበልዎ የዜና ኮሚቴ መሥሪያ ገጽ ብቻ")}</span>
             </div>
             <h1 className="mt-1 font-display text-2xl font-bold text-ink-light dark:text-ink-dark">
               {activeCommitteeMeta.nameAm}
@@ -698,7 +722,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5 text-brand-primary" />
-              <span>የኮሚቴ ዘገባ / ማስታወሻ</span>
+              <span>{translateUi("የኮሚቴ ዘገባ / ማስታወሻ")}</span>
             </button>
             <button
               type="button"
@@ -706,7 +730,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer whitespace-nowrap"
             >
               <Megaphone className="h-3.5 w-3.5" />
-              <span>የዜና ረቂቅ ላክ</span>
+              <span>{translateUi("የዜና ረቂቅ ላክ")}</span>
             </button>
             <button
               type="button"
@@ -717,7 +741,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
             >
               <Upload className="h-3.5 w-3.5 text-brand-accent" />
-              <span>የኮሚቴ ሰነድ ጫን</span>
+              <span>{translateUi("የኮሚቴ ሰነድ ጫን")}</span>
             </button>
           </div>
         </div>
@@ -727,7 +751,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
           <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-[var(--shadow-card)] space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h2 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                የኮሚቴ ማስታወሻዎች እና ዘገባዎች
+                {translateUi("የኮሚቴ ማስታወሻዎች እና ዘገባዎች")}
               </h2>
               <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
                 {activeCommitteeNotes.length}
@@ -735,7 +759,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             </div>
             {activeCommitteeNotes.length === 0 ? (
               <p className="py-6 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                እስካሁን የተመዘገበ የኮሚቴ ማስታወሻ የለም።
+                {translateUi("እስካሁን የተመዘገበ የኮሚቴ ማስታወሻ የለም።")}
               </p>
             ) : (
               <div className="space-y-3">
@@ -757,7 +781,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     </p>
                     <div className="flex items-center justify-between text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
                       <span>
-                        አቅራቢ፦ {n.authorName} · {n.createdAt}
+                        {translateUi("አቅራቢ፦")} {n.authorName} · {n.createdAt}
                       </span>
                       <button
                         type="button"
@@ -766,7 +790,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         }}
                         className="text-red-500 hover:underline cursor-pointer"
                       >
-                        ሰርዝ
+                        {translateUi("ሰርዝ")}
                       </button>
                     </div>
                   </div>
@@ -780,7 +804,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-[var(--shadow-card)] space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h2 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                  ለሕብረቱ ሰብሳቢ የተላኩ የዜና ረቂቆች
+                  {translateUi("ለሕብረቱ ሰብሳቢ የተላኩ የዜና ረቂቆች")}
                 </h2>
                 <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
                   {activeCommitteeDraftNews.length}
@@ -788,7 +812,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               {activeCommitteeDraftNews.length === 0 ? (
                 <p className="py-4 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  እስካሁን የተላከ የዜና ረቂቅ የለም።
+                  {translateUi("እስካሁን የተላከ የዜና ረቂቅ የለም።")}
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -804,13 +828,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         <span
                           className={`font-semibold ${
                             post.publishedToPublic
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-300'
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-amber-700 dark:text-amber-300"
                           }`}
                         >
                           {post.publishedToPublic
-                            ? '✓ ለሕዝብ ይፋ ሆኗል'
-                            : 'በሰብሳቢ ግምገማ ላይ (ረቂቅ)'}
+                            ? translateUi("✓ ለሕዝብ ይፋ ሆኗል")
+                            : translateUi("በሰብሳቢ ግምገማ ላይ (ረቂቅ)")}
                         </span>
                       </div>
                       <p className="text-xs font-bold text-ink-light dark:text-ink-dark">
@@ -828,7 +852,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-[var(--shadow-card)] space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h2 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                  የኮሚቴው ሰነዶች
+                  {translateUi("የኮሚቴው ሰነዶች")}
                 </h2>
                 <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
                   {activeCommitteeDocs.length}
@@ -836,7 +860,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               {activeCommitteeDocs.length === 0 ? (
                 <p className="py-4 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  እስካሁን የተቀመጠ የኮሚቴ ሰነድ የለም።
+                  {translateUi("እስካሁን የተቀመጠ የኮሚቴ ሰነድ የለም።")}
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -850,7 +874,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                           {doc.docCode} · {doc.date}
                         </span>
                         <span className="font-semibold text-ink-muted-light dark:text-ink-muted-dark">
-                          {doc.status === 'APPROVED' ? '✓ የጸደቀ' : 'በመጠባበቅ ላይ'}
+                          {doc.status === 'APPROVED' ? translateUi("✓ የጸደቀ") : translateUi("በመጠባበቅ ላይ")}
                         </span>
                       </div>
                       <p className="text-xs font-bold text-ink-light dark:text-ink-dark">
@@ -863,7 +887,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                           className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                         >
                           <Eye className="h-3 w-3 text-brand-primary" />
-                          <span>እይ</span>
+                          <span>{translateUi("እይ")}</span>
                         </button>
                         {doc.fileUrl && (
                           <button
@@ -874,7 +898,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                             className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                           >
                             <Download className="h-3 w-3" />
-                            <span>አውርድ</span>
+                            <span>{translateUi("አውርድ")}</span>
                           </button>
                         )}
                       </div>
@@ -887,18 +911,20 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         </div>
 
         {previewDoc && (
-          <PDFViewer
-            isOpen={Boolean(previewDoc)}
-            titleAm={previewDoc.titleAm}
-            docCode={previewDoc.docCode}
-            summaryAm={previewDoc.summaryAm}
-            fileUrl={previewDoc.fileUrl}
-            fileName={previewDoc.fileName}
-            submittedBy={previewDoc.submittedBy}
-            submittedDate={previewDoc.date}
-            status={previewDoc.status}
-            onClose={() => setPreviewDoc(null)}
-          />
+          <Suspense fallback={<ModuleLoadingFallback />}>
+            <PDFViewer
+              isOpen={Boolean(previewDoc)}
+              titleAm={previewDoc.titleAm}
+              docCode={previewDoc.docCode}
+              summaryAm={previewDoc.summaryAm}
+              fileUrl={previewDoc.fileUrl}
+              fileName={previewDoc.fileName}
+              submittedBy={previewDoc.submittedBy}
+              submittedDate={previewDoc.date}
+              status={previewDoc.status}
+              onClose={() => setPreviewDoc(null)}
+            />
+          </Suspense>
         )}
 
         {/* Note Modal */}
@@ -916,13 +942,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                  {withYePrefix(activeCommitteeMeta.nameAm)} ዘገባ / ማስታወሻ
+                  {withYePrefix(activeCommitteeMeta.nameAm)} {translateUi("ዘገባ / ማስታወሻ")}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setNoteModalOpen(false)}
                   className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  aria-label="ዝጋ"
+                  aria-label={translateUi("ዝጋ")}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -930,7 +956,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <form onSubmit={handleAddNoteSubmit} className="p-5 space-y-3.5">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ርዕስ
+                    {translateUi("ርዕስ")}
                   </label>
                   <input
                     type="text"
@@ -942,7 +968,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ዝርዝር ዘገባ / ማስታወሻ
+                    {translateUi("ዝርዝር ዘገባ / ማስታወሻ")}
                   </label>
                   <textarea
                     rows={4}
@@ -958,14 +984,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     onClick={() => setNoteModalOpen(false)}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                   >
-                    ይቅር
+                    {translateUi("ይቅር")}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
                     className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                   >
-                    {submitting ? 'በመመዝገብ ላይ...' : 'መዝግብ'}
+                    {submitting ? translateUi("በመመዝገብ ላይ...") : translateUi("መዝግብ")}
                   </button>
                 </div>
               </form>
@@ -988,13 +1014,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                  የዜና ረቂቅ ለዋና ሰብሳቢ መላኪያ
+                  {translateUi("የዜና ረቂቅ ለዋና ሰብሳቢ መላኪያ")}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setDraftNewsModalOpen(false)}
                   className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  aria-label="ዝጋ"
+                  aria-label={translateUi("ዝጋ")}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1005,7 +1031,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               >
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የዜናው ርዕስ
+                    {translateUi("የዜናው ርዕስ")}
                   </label>
                   <input
                     type="text"
@@ -1017,7 +1043,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ምድብ
+                    {translateUi("ምድብ")}
                   </label>
                   <select
                     value={draftNewsCat}
@@ -1026,15 +1052,15 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     }
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                   >
-                    <option value="ዜና እና ኩነት">ዜና እና ኩነት</option>
-                    <option value="ጥሪዎች እና ግንኙነት">ጥሪዎች እና ግንኙነት</option>
-                    <option value="የተሰሩ ሥራዎች">የተሰሩ ሥራዎች</option>
-                    <option value="ማስታወቂያ">ማስታወቂያ</option>
+                    <option value="ዜና እና ኩነት">{translateUi("ዜና እና ኩነት")}</option>
+                    <option value="ጥሪዎች እና ግንኙነት">{translateUi("ጥሪዎች እና ግንኙነት")}</option>
+                    <option value="የተሰሩ ሥራዎች">{translateUi("የተሰሩ ሥራዎች")}</option>
+                    <option value="ማስታወቂያ">{translateUi("ማስታወቂያ")}</option>
                   </select>
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    አጭር ማጠቃለያ
+                    {translateUi("አጭር ማጠቃለያ")}
                   </label>
                   <input
                     type="text"
@@ -1045,7 +1071,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ሙሉ ዜና / ዘገባ
+                    {translateUi("ሙሉ ዜና / ዘገባ")}
                   </label>
                   <textarea
                     rows={4}
@@ -1061,14 +1087,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     onClick={() => setDraftNewsModalOpen(false)}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                   >
-                    ይቅር
+                    {translateUi("ይቅር")}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
                     className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                   >
-                    {submitting ? 'በመላክ ላይ...' : 'ረቂቁን ላክ'}
+                    {submitting ? translateUi("በመላክ ላይ...") : translateUi("ረቂቁን ላክ")}
                   </button>
                 </div>
               </form>
@@ -1091,13 +1117,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                  {withYePrefix(activeCommitteeMeta.nameAm)} ሰነድ መጫኛ
+                  {withYePrefix(activeCommitteeMeta.nameAm)} {translateUi("ሰነድ መጫኛ")}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setDocModalOpen(false)}
                   className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  aria-label="ዝጋ"
+                  aria-label={translateUi("ዝጋ")}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1106,19 +1132,19 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      የሰነድ ኮድ
+                      {translateUi("የሰነድ ኮድ")}
                     </label>
                     <input
                       type="text"
                       value={docCode}
                       onChange={(e) => setDocCode(e.target.value)}
-                      placeholder="ወ12/ኮሚቴ/001/2018"
+                      placeholder={translateUi("ወ12/ኮሚቴ/001/2018")}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-tabular text-ink-light dark:text-ink-dark"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                      ምድብ
+                      {translateUi("ምድብ")}
                     </label>
                     <select
                       value={docCategory}
@@ -1127,16 +1153,16 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       }
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                     >
-                      <option value="ሪፖርቶች">ሪፖርቶች</option>
-                      <option value="ዕቅዶች">ዕቅዶች</option>
-                      <option value="ቃለ-ጉባኤዎች">ቃለ-ጉባኤዎች</option>
-                      <option value="መመሪያዎችና ልሳናት">መመሪያዎችና ልሳናት</option>
+                      <option value="ሪፖርቶች">{translateUi("ሪፖርቶች")}</option>
+                      <option value="ዕቅዶች">{translateUi("ዕቅዶች")}</option>
+                      <option value="ቃለ-ጉባኤዎች">{translateUi("ቃለ-ጉባኤዎች")}</option>
+                      <option value="መመሪያዎችና ልሳናት">{translateUi("መመሪያዎችና ልሳናት")}</option>
                     </select>
                   </div>
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የሰነዱ ርዕስ
+                    {translateUi("የሰነዱ ርዕስ")}
                   </label>
                   <input
                     type="text"
@@ -1148,7 +1174,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ማጠቃለያ
+                    {translateUi("ማጠቃለያ")}
                   </label>
                   <textarea
                     rows={2}
@@ -1161,7 +1187,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   <Upload className="h-4 w-4 text-brand-primary" />
                   <span>
                     {uploadingFile
-                      ? 'ፋይሉን በመጫን ላይ...'
+                      ? translateUi("ፋይሉን በመጫን ላይ...")
                       : docFileName || 'PDF ፋይል ምረጥ (አማራጭ)'}
                   </span>
                   <input
@@ -1179,14 +1205,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     onClick={() => setDocModalOpen(false)}
                     className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                   >
-                    ይቅር
+                    {translateUi("ይቅር")}
                   </button>
                   <button
                     type="submit"
                     disabled={uploadingFile || submitting}
                     className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                   >
-                    {submitting ? 'በመጫን ላይ...' : 'ሰነዱን ጫን'}
+                    {submitting ? translateUi("በመጫን ላይ...") : translateUi("ሰነዱን ጫን")}
                   </button>
                 </div>
               </form>
@@ -1208,7 +1234,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             {activeSectorMeta.nameAm}
           </h1>
           <p className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            አስተባባሪ፦ {activeSectorMeta.coordinatorAm} ·{' '}
+            {translateUi("አስተባባሪ፦")} {activeSectorMeta.coordinatorAm} ·{' '}
             {activeSectorMeta.committeeNameAm}
           </p>
         </div>
@@ -1220,7 +1246,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5 text-brand-primary" />
-            <span>ተግባር መዝግብ</span>
+            <span>{translateUi("ተግባር መዝግብ")}</span>
           </button>
           <button
             type="button"
@@ -1228,7 +1254,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
           >
             <Newspaper className="h-3.5 w-3.5 text-brand-accent" />
-            <span>የዜና ኮሚቴ ማስታወሻ</span>
+            <span>{translateUi("የዜና ኮሚቴ ማስታወሻ")}</span>
           </button>
           <button
             type="button"
@@ -1239,7 +1265,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer whitespace-nowrap"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>የዘርፍ ሰነድ ጫን</span>
+            <span>{translateUi("የዘርፍ ሰነድ ጫን")}</span>
           </button>
         </div>
       </div>
@@ -1258,38 +1284,38 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 onClick={() => setSelectedSectorId(sec.id)}
                 className={`text-left rounded-[var(--radius-control)] border p-4 transition-colors cursor-pointer ${
                   active
-                    ? 'border-brand-primary bg-brand-primary text-white'
-                    : 'border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark hover:border-brand-primary/40'
+                    ? "border-brand-primary bg-brand-primary text-white"
+                    : "border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark hover:border-brand-primary/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <FolderKanban
                     className={`h-4 w-4 shrink-0 ${
                       active
-                        ? 'text-white'
-                        : 'text-brand-primary dark:text-brand-primary-light'
+                        ? "text-white"
+                        : "text-brand-primary dark:text-brand-primary-light"
                     }`}
                   />
                   {sec.hasOfficialForms && (
                     <span
                       className={`text-[11px] font-semibold ${
                         active
-                          ? 'text-white/90'
-                          : 'text-brand-accent dark:text-brand-gold'
+                          ? "text-white/90"
+                          : "text-brand-accent dark:text-brand-gold"
                       }`}
                     >
-                      ቅጽ 1–8
+                      {translateUi("ቅጽ 1–8")}
                     </span>
                   )}
                   {sec.hasCommitteesRegistry && (
                     <span
                       className={`text-[11px] font-semibold ${
                         active
-                          ? 'text-white/90'
-                          : 'text-brand-accent dark:text-brand-gold'
+                          ? "text-white/90"
+                          : "text-brand-accent dark:text-brand-gold"
                       }`}
                     >
-                      ክፍያ እና ኮሚቴዎች
+                      {translateUi("ክፍያ እና ኮሚቴዎች")}
                     </span>
                   )}
                 </div>
@@ -1299,8 +1325,8 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 <p
                   className={`mt-0.5 text-xs ${
                     active
-                      ? 'text-white/85'
-                      : 'text-ink-muted-light dark:text-ink-muted-dark'
+                      ? "text-white/85"
+                      : "text-ink-muted-light dark:text-ink-muted-dark"
                   }`}
                 >
                   {sec.coordinatorAm}
@@ -1318,12 +1344,12 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
               <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                አጠቃላይ የሕብረት እንቅስቃሴ ቅኝት
+                {translateUi("አጠቃላይ የሕብረት እንቅስቃሴ ቅኝት")}
               </h2>
             </div>
             <span className="text-xs font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-              አባላት፦ {oversightSummary.totalMembersCount} · ውይይቶች፦{' '}
-              {oversightSummary.totalActivitiesCount} · የሚጸድቁ ሰነዶች፦{' '}
+              {translateUi("አባላት፦")} {oversightSummary.totalMembersCount} {translateUi("· ውይይቶች፦")}{' '}
+              {oversightSummary.totalActivitiesCount} {translateUi("· የሚጸድቁ ሰነዶች፦")}{' '}
               {oversightSummary.totalPendingDocs}
             </span>
           </div>
@@ -1341,7 +1367,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   {sec.coordinatorAm}
                 </p>
                 <p className="text-xs font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
-                  ተግባራት፦ {sec.doneTasks} / {sec.totalTasks} ተጠናቋል
+                  {translateUi("ተግባራት፦")} {sec.doneTasks} / {sec.totalTasks} {translateUi("ተጠናቋል")}
                 </p>
               </div>
             ))}
@@ -1357,7 +1383,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
                 <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  ከ4ቱ ቤተሰቦች የቀረቡ የአደረጃጀት ሪፖርቶች
+                  {translateUi("ከ4ቱ ቤተሰቦች የቀረቡ የአደረጃጀት ሪፖርቶች")}
                 </h2>
               </div>
               {orgReportFamilyFilter !== 'ALL' && (
@@ -1367,7 +1393,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   className="inline-flex items-center gap-1 self-start text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>ሁሉንም ቤተሰቦች አሳይ</span>
+                  <span>{translateUi("ሁሉንም ቤተሰቦች አሳይ")}</span>
                 </button>
               )}
             </div>
@@ -1392,15 +1418,15 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     }
                     className={`text-left rounded-[var(--radius-control)] border p-3.5 space-y-1 transition-colors cursor-pointer ${
                       selected
-                        ? 'border-brand-primary bg-brand-primary-soft/60 dark:bg-brand-primary/20'
-                        : 'border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark hover:border-brand-primary/40'
+                        ? "border-brand-primary bg-brand-primary-soft/60 dark:bg-brand-primary/20"
+                        : "border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark hover:border-brand-primary/40"
                     }`}
                   >
                     <p className="text-xs font-bold text-ink-light dark:text-ink-dark">
                       {fam.nameAm}
                     </p>
                     <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark truncate">
-                      ሰብሳቢ፦ {fam.chairpersonAm}
+                      {translateUi("ሰብሳቢ፦")} {fam.chairpersonAm}
                     </p>
                     <p className="text-xs font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
                       {isSupervisor && memCount > 0
@@ -1421,7 +1447,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               if (visibleOrgReports.length === 0) {
                 return (
                   <p className="py-4 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                    እስካሁን ከቤተሰቦች የቀረበ የአደረጃጀት ሪፖርት የለም።
+                    {translateUi("እስካሁን ከቤተሰቦች የቀረበ የአደረጃጀት ሪፖርት የለም።")}
                   </p>
                 );
               }
@@ -1452,11 +1478,11 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                           {act.notesAm}
                         </p>
                         <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                          ቦታ፦ {act.locationAm} · ተሳታፊዎች፦{' '}
+                          {translateUi("ቦታ፦")} {act.locationAm} {translateUi("· ተሳታፊዎች፦")}{' '}
                           <span className="font-mono-tabular font-semibold">
                             {act.attendeesCount}
                           </span>{' '}
-                          · አቅራቢ፦ {act.recordedBy}
+                          {translateUi("· አቅራቢ፦")} {act.recordedBy}
                         </p>
                       </div>
                     );
@@ -1469,10 +1495,12 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">
-                ኦፊሴላዊ የአደረጃጀት ቅጾች (ቅጽ 1 እስከ ቅጽ 8)
+                {translateUi("ኦፊሴላዊ የአደረጃጀት ቅጾች (ቅጽ 1 እስከ ቅጽ 8)")}
               </h2>
             </div>
-            <OrganizationFormsModule />
+            <Suspense fallback={<ModuleLoadingFallback />}>
+              <OrganizationFormsModule />
+            </Suspense>
           </section>
         </div>
       )}
@@ -1486,26 +1514,26 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
           <section className="mb-6 rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-sm">
             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">የቤተሰብ ውይይት ቁጥጥር</p>
-                <h2 className="mt-1 font-display text-lg font-bold text-ink-light dark:text-ink-dark">የቤተሰብ ውይይት መዝገቦች (1–12)</h2>
-                <p className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">ከአራቱ ቤተሰቦች የገቡ የውይይት ቃለ-ጉባኤ መዝገቦችን ይመልከቱ እና ይገምግሙ። የተገመገመ መዝገብ ይቆለፋል።</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">{translateUi("የቤተሰብ ውይይት ቁጥጥር")}</p>
+                <h2 className="mt-1 font-display text-lg font-bold text-ink-light dark:text-ink-dark">{translateUi("የቤተሰብ ውይይት መዝገቦች (1–12)")}</h2>
+                <p className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">{translateUi("ከአራቱ ቤተሰቦች የገቡ የውይይት ቃለ-ጉባኤ መዝገቦችን ይመልከቱ እና ይገምግሙ። የተገመገመ መዝገብ ይቆለፋል።")}</p>
               </div>
-              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">የተጠበቁ {minutes.filter((m:any)=>m.isSecured||m.status==='secured').length}/{minutes.length || 0}</span>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">{translateUi("የተጠበቁ")} {minutes.filter((m:any)=>m.isSecured||m.status==='secured').length}/{minutes.length || 0}</span>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">ቤተሰብ</th><th className="px-3 py-2">ውይይት</th><th className="px-3 py-2">ቀን</th><th className="px-3 py-2">ርዕስ</th><th className="px-3 py-2">ሁኔታ</th><th className="px-3 py-2">ፋይል</th><th className="px-3 py-2">እርምጃ</th></tr></thead>
+                <thead className="bg-slate-50 dark:bg-slate-900/60 text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">{translateUi("ቤተሰብ")}</th><th className="px-3 py-2">{translateUi("ውይይት")}</th><th className="px-3 py-2">{translateUi("ቀን")}</th><th className="px-3 py-2">{translateUi("ርዕስ")}</th><th className="px-3 py-2">{translateUi("ሁኔታ")}</th><th className="px-3 py-2">{translateUi("ፋይል")}</th><th className="px-3 py-2">{translateUi("እርምጃ")}</th></tr></thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {minutes.length === 0 ? (<tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">ገና የተመዘገበ የቤተሰብ ውይይት የለም።</td></tr>) : minutes.map((m: any) => {
+                  {minutes.length === 0 ? (<tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">{translateUi("ገና የተመዘገበ የቤተሰብ ውይይት የለም።")}</td></tr>) : minutes.map((m: any) => {
                     const locked = m.isSecured || m.status === 'secured';
                     return (<tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/30">
                       <td className="px-3 py-2 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap">{familyName(m.familyId)}</td>
                       <td className="px-3 py-2">#{m.slot}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{m.meetingDate}</td>
-                      <td className="px-3 py-2 min-w-[180px]"><div className="font-medium text-ink-light dark:text-ink-dark">{m.discussionTopic}</div><div className="text-[10px] text-slate-400">በ {m.uploadedByName}</div></td>
-                      <td className="px-3 py-2"><span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300')}>{locked ? 'የተጠበቀ' : 'የተመዘገበ'}</span></td>
-                      <td className="px-3 py-2"><a href={m.fileUrl} target="_blank" rel="noreferrer" className="text-brand-primary hover:underline">ክፈት</a></td>
-                      <td className="px-3 py-2">{canReview && !locked ? (<button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess('የውይይት መዝገቡ ተገምግሞ ተቆልፏል።'); } catch(e){ notifyError(e instanceof Error ? e.message : 'ማጽደቅ አልተቻለም።'); } }} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">ገምግም እና ቆልፍ</button>) : (locked ? <span className="text-[10px] text-emerald-700 dark:text-emerald-300">ተቆልፏል</span> : <span className="text-[10px] text-slate-400">-</span>)}</td>
+                      <td className="px-3 py-2 min-w-[180px]"><div className="font-medium text-ink-light dark:text-ink-dark">{m.discussionTopic}</div><div className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</div></td>
+                      <td className="px-3 py-2"><span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>{locked ? translateUi("የተጠበቀ") : translateUi("የተመዘገበ")}</span></td>
+                      <td className="px-3 py-2"><a href={m.fileUrl} target="_blank" rel="noreferrer" className="text-brand-primary hover:underline">{translateUi("ክፈት")}</a></td>
+                      <td className="px-3 py-2">{canReview && !locked ? (<button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">{translateUi("ገምግም እና ቆልፍ")}</button>) : (locked ? <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span> : <span className="text-[10px] text-slate-400">-</span>)}</td>
                     </tr>);
                   })}
                 </tbody>
@@ -1524,14 +1552,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="flex items-center gap-2">
                 <Coins className="h-5 w-5 text-brand-accent dark:text-brand-gold shrink-0" />
                 <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  የፋይናንስ ክፍያ ዝርዝር እና የ4ቱ ቤተሰቦች ድምር
+                  {translateUi("የፋይናንስ ክፍያ ዝርዝር እና የ4ቱ ቤተሰቦች ድምር")}
                 </h2>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <div className="rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft/60 dark:bg-brand-primary/20 px-3.5 py-2">
                   <span className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark mr-2">
-                    የአራቱ ቤተሰቦች ድምር ክፍያ፦
+                    {translateUi("የአራቱ ቤተሰቦች ድምር ክፍያ፦")}
                   </span>
                   <span className="font-mono-tabular text-sm font-bold text-brand-primary dark:text-brand-primary-light">
                     {formatBirr(totalFinanceContribution.grandTotalBirr)}
@@ -1543,7 +1571,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5 text-brand-primary dark:text-brand-primary-light" />
-                  <span>በኤክሴል አውርድ</span>
+                  <span>{translateUi("በኤክሴል አውርድ")}</span>
                 </button>
               </div>
             </div>
@@ -1563,15 +1591,15 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     }
                     className={`text-left rounded-[var(--radius-control)] border p-3.5 space-y-1 transition-colors cursor-pointer ${
                       selected
-                        ? 'border-brand-primary bg-brand-primary-soft/50 dark:bg-brand-primary/20'
-                        : 'border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark hover:border-brand-primary/40'
+                        ? "border-brand-primary bg-brand-primary-soft/50 dark:bg-brand-primary/20"
+                        : "border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark hover:border-brand-primary/40"
                     }`}
                   >
                     <p className="text-xs font-bold text-ink-light dark:text-ink-dark">
                       {fam.nameAm}
                     </p>
                     <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                      {fam.memberCount} አባላት
+                      {fam.memberCount} {translateUi("አባላት")}
                     </p>
                     <p className="text-sm font-mono-tabular font-bold text-brand-primary dark:text-brand-primary-light">
                       {formatBirr(fam.totalBirr)}
@@ -1589,7 +1617,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   type="text"
                   value={financeSearch}
                   onChange={(e) => setFinanceSearch(e.target.value)}
-                  placeholder="በስም፣ በቤተሰብ ወይም በስልክ ፈልግ..."
+                  placeholder={translateUi("በስም፣ በቤተሰብ ወይም በስልክ ፈልግ...")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
                 />
                 {financeSearch && (
@@ -1597,7 +1625,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     type="button"
                     onClick={() => setFinanceSearch('')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                    aria-label="ፍለጋን አጽዳ"
+                    aria-label={translateUi("ፍለጋን አጽዳ")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1612,10 +1640,10 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     val === 'ALL' ? 'ALL' : (Number(val) as FamilyId)
                   );
                 }}
-                aria-label="በቤተሰብ አጣራ"
+                aria-label={translateUi("በቤተሰብ አጣራ")}
                 className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
               >
-                <option value="ALL">ሁሉም 4ቱ ቤተሰቦች</option>
+                <option value="ALL">{translateUi("ሁሉም 4ቱ ቤተሰቦች")}</option>
                 {HIBRET_FAMILIES_META.map((fam) => (
                   <option key={fam.id} value={fam.id}>
                     {fam.nameAm}
@@ -1633,7 +1661,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>አጽዳ</span>
+                  <span>{translateUi("አጽዳ")}</span>
                 </button>
               )}
             </div>
@@ -1644,19 +1672,19 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                   <tr>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                      ተ.ቁ
+                      {translateUi("ተ.ቁ")}
                     </th>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                      ስም ዝርዝር
+                      {translateUi("ስም ዝርዝር")}
                     </th>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                      ቤተሰብ
+                      {translateUi("ቤተሰብ")}
                     </th>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                      ስልክ ቁጥር
+                      {translateUi("ስልክ ቁጥር")}
                     </th>
                     <th className="px-3 py-2.5 font-semibold text-right whitespace-nowrap">
-                      ክፍያ (ብር)
+                      {translateUi("ክፍያ (ብር)")}
                     </th>
                   </tr>
                 </thead>
@@ -1667,7 +1695,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         colSpan={5}
                         className="px-4 py-8 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark"
                       >
-                        በገቡት ፍለጋ እና ማጣሪያ የተገኘ የክፍያ መረጃ የለም።
+                        {translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ የክፍያ መረጃ የለም።")}
                       </td>
                     </tr>
                   ) : (
@@ -1730,7 +1758,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
                 <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  የፋይናንስ ዘርፍ ኮሚቴዎች መዝገብ
+                  {translateUi("የፋይናንስ ዘርፍ ኮሚቴዎች መዝገብ")}
                 </h2>
               </div>
               <button
@@ -1739,13 +1767,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>አዲስ ኮሚቴ መዝግብ</span>
+                <span>{translateUi("አዲስ ኮሚቴ መዝግብ")}</span>
               </button>
             </div>
 
             {committees.length === 0 ? (
               <p className="py-6 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                እስካሁን የተመዘገበ ኮሚቴ የለም።
+                {translateUi("እስካሁን የተመዘገበ ኮሚቴ የለም።")}
               </p>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1770,7 +1798,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                           type="button"
                           onClick={() => openEditCommitteeModal(com)}
                           className="rounded p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800 hover:text-brand-primary cursor-pointer"
-                          aria-label="ኮሚቴን አስተካክል"
+                          aria-label={translateUi("ኮሚቴን አስተካክል")}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -1780,7 +1808,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                             void deleteCommitteeRegistryItem(com.id);
                           }}
                           className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                          aria-label="ኮሚቴን ሰርዝ"
+                          aria-label={translateUi("ኮሚቴን ሰርዝ")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1789,16 +1817,16 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
 
                     {com.members.length === 0 ? (
                       <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                        የኮሚቴ አባላት አልተመዘገቡም።
+                        {translateUi("የኮሚቴ አባላት አልተመዘገቡም።")}
                       </p>
                     ) : (
                       <div className="overflow-x-auto rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
                         <table className="w-full text-left text-[11px]">
                           <thead className="border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                             <tr>
-                              <th className="px-2.5 py-1.5 font-semibold">ሙሉ ስም</th>
-                              <th className="px-2.5 py-1.5 font-semibold">ኃላፊነት</th>
-                              <th className="px-2.5 py-1.5 font-semibold">ስልክ</th>
+                              <th className="px-2.5 py-1.5 font-semibold">{translateUi("ሙሉ ስም")}</th>
+                              <th className="px-2.5 py-1.5 font-semibold">{translateUi("ኃላፊነት")}</th>
+                              <th className="px-2.5 py-1.5 font-semibold">{translateUi("ስልክ")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1822,11 +1850,11 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
 
                     {com.notesAm && (
                       <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                        ማስታወሻ፦ {com.notesAm}
+                        {translateUi("ማስታወሻ፦")} {com.notesAm}
                       </p>
                     )}
                     <p className="text-[10px] font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-                      የዘመነበት፦ {com.updatedAt} · መዝጋቢ፦ {com.recordedBy}
+                      {translateUi("የዘመነበት፦")} {com.updatedAt} {translateUi("· መዝጋቢ፦")} {com.recordedBy}
                     </p>
                   </div>
                 ))}
@@ -1842,7 +1870,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
           <div className="flex items-center gap-2">
             <Newspaper className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
             <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-              {activeSectorMeta.committeeNameAm} — ማስታወሻዎች እና ዘገባዎች
+              {activeSectorMeta.committeeNameAm} {translateUi("— ማስታወሻዎች እና ዘገባዎች")}
             </h3>
           </div>
           <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
@@ -1852,7 +1880,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
 
         {activeCommitteeNotes.length === 0 ? (
           <p className="py-4 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            ከዚህ ዘርፍ የዜና ኮሚቴ የቀረበ ዘገባ ወይም ማስታወሻ የለም።
+            {translateUi("ከዚህ ዘርፍ የዜና ኮሚቴ የቀረበ ዘገባ ወይም ማስታወሻ የለም።")}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1875,8 +1903,8 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     }}
                     className={`rounded px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${
                       n.status === 'የጸደቀ'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-brand-primary-soft dark:bg-brand-primary/20 text-brand-primary dark:text-brand-primary-light'
+                        ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
+                        : "bg-brand-primary-soft dark:bg-brand-primary/20 text-brand-primary dark:text-brand-primary-light"
                     }`}
                   >
                     {n.status}
@@ -1896,7 +1924,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     }}
                     className="text-red-500 hover:underline cursor-pointer"
                   >
-                    ሰርዝ
+                    {translateUi("ሰርዝ")}
                   </button>
                 </div>
               </div>
@@ -1913,7 +1941,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-brand-accent dark:text-brand-gold" />
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                የዘርፉ ተግባራት እና ክትትል
+                {translateUi("የዘርፉ ተግባራት እና ክትትል")}
               </h3>
             </div>
             <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
@@ -1928,7 +1956,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 type="text"
                 value={taskSearch}
                 onChange={(e) => setTaskSearch(e.target.value)}
-                placeholder="ተግባር ፈልግ..."
+                placeholder={translateUi("ተግባር ፈልግ...")}
                 className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
               />
               {taskSearch && (
@@ -1936,7 +1964,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   type="button"
                   onClick={() => setTaskSearch('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                  aria-label="ፍለጋን አጽዳ"
+                  aria-label={translateUi("ፍለጋን አጽዳ")}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1947,13 +1975,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               onChange={(e) =>
                 setTaskStatusFilter(e.target.value as 'ALL' | SectorTaskStatus)
               }
-              aria-label="በሁኔታ አጣራ"
+              aria-label={translateUi("በሁኔታ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ሁኔታ</option>
-              <option value="በመጠባበቅ ላይ">በመጠባበቅ ላይ</option>
-              <option value="በሂደት ላይ">በሂደት ላይ</option>
-              <option value="ተጠናቋል">ተጠናቋል</option>
+              <option value="ALL">{translateUi("ሁሉም ሁኔታ")}</option>
+              <option value="በመጠባበቅ ላይ">{translateUi("በመጠባበቅ ላይ")}</option>
+              <option value="በሂደት ላይ">{translateUi("በሂደት ላይ")}</option>
+              <option value="ተጠናቋል">{translateUi("ተጠናቋል")}</option>
             </select>
           </div>
 
@@ -1961,8 +1989,8 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="py-6 text-center space-y-2">
               <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
                 {sectorTasksTotal.length > 0
-                  ? 'በተመረጠው ፍለጋ እና ሁኔታ የተገኘ ተግባር የለም።'
-                  : 'እስካሁን የተመዘገበ የዘርፍ ተግባር የለም።'}
+                  ? translateUi("በተመረጠው ፍለጋ እና ሁኔታ የተገኘ ተግባር የለም።")
+                  : translateUi("እስካሁን የተመዘገበ የዘርፍ ተግባር የለም።")}
               </p>
               {(taskSearch || taskStatusFilter !== 'ALL') && (
                 <button
@@ -1974,7 +2002,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>ማጣሪያን አጽዳ</span>
+                  <span>{translateUi("ማጣሪያን አጽዳ")}</span>
                 </button>
               )}
             </div>
@@ -1996,10 +2024,10 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       }}
                       className={`rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                         t.status === 'ተጠናቋል'
-                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
                           : t.status === 'በሂደት ላይ'
-                            ? 'bg-brand-primary-soft dark:bg-brand-primary/20 text-brand-primary dark:text-brand-primary-light'
-                            : 'bg-brand-accent-soft dark:bg-brand-gold/15 text-brand-accent dark:text-brand-gold'
+                            ? "bg-brand-primary-soft dark:bg-brand-primary/20 text-brand-primary dark:text-brand-primary-light"
+                            : "bg-brand-accent-soft dark:bg-brand-gold/15 text-brand-accent dark:text-brand-gold"
                       }`}
                     >
                       {t.status}
@@ -2009,7 +2037,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     {t.descriptionAm}
                   </p>
                   <p className="text-[11px] font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-                    መጨረሻ ቀን፦ {t.dueDate} · ኃላፊ፦ {t.assignedToAm}
+                    {translateUi("መጨረሻ ቀን፦")} {t.dueDate} {translateUi("· ኃላፊ፦")} {t.assignedToAm}
                   </p>
                 </div>
               ))}
@@ -2023,7 +2051,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                የዘርፉ ሰነዶች
+                {translateUi("የዘርፉ ሰነዶች")}
               </h3>
             </div>
             <span className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
@@ -2038,7 +2066,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 type="text"
                 value={docSearch}
                 onChange={(e) => setDocSearch(e.target.value)}
-                placeholder="በርዕስ፣ በኮድ ወይም በአቅራቢ ፈልግ..."
+                placeholder={translateUi("በርዕስ፣ በኮድ ወይም በአቅራቢ ፈልግ...")}
                 className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark py-1.5 pl-8 pr-7 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
               />
               {docSearch && (
@@ -2046,7 +2074,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   type="button"
                   onClick={() => setDocSearch('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink-light dark:hover:text-ink-dark cursor-pointer"
-                  aria-label="ፍለጋን አጽዳ"
+                  aria-label={translateUi("ፍለጋን አጽዳ")}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -2057,14 +2085,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               onChange={(e) =>
                 setDocCatFilter(e.target.value as 'ALL' | MainDocumentCategory)
               }
-              aria-label="በምድብ አጣራ"
+              aria-label={translateUi("በምድብ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ምድብ</option>
-              <option value="ዕቅዶች">ዕቅዶች</option>
-              <option value="ሪፖርቶች">ሪፖርቶች</option>
-              <option value="ቃለ-ጉባኤዎች">ቃለ-ጉባኤዎች</option>
-              <option value="መመሪያዎችና ልሳናት">መመሪያዎችና ልሳናት</option>
+              <option value="ALL">{translateUi("ሁሉም ምድብ")}</option>
+              <option value="ዕቅዶች">{translateUi("ዕቅዶች")}</option>
+              <option value="ሪፖርቶች">{translateUi("ሪፖርቶች")}</option>
+              <option value="ቃለ-ጉባኤዎች">{translateUi("ቃለ-ጉባኤዎች")}</option>
+              <option value="መመሪያዎችና ልሳናት">{translateUi("መመሪያዎችና ልሳናት")}</option>
             </select>
             <select
               value={docStatusFilter}
@@ -2073,12 +2101,12 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   e.target.value as 'ALL' | 'APPROVED' | 'PENDING'
                 )
               }
-              aria-label="በማጽደቅ ሁኔታ አጣራ"
+              aria-label={translateUi("በማጽደቅ ሁኔታ አጣራ")}
               className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
             >
-              <option value="ALL">ሁሉም ሁኔታ</option>
-              <option value="APPROVED">✓ የጸደቁ</option>
-              <option value="PENDING">በመጠባበቅ ላይ</option>
+              <option value="ALL">{translateUi("ሁሉም ሁኔታ")}</option>
+              <option value="APPROVED">{translateUi("✓ የጸደቁ")}</option>
+              <option value="PENDING">{translateUi("በመጠባበቅ ላይ")}</option>
             </select>
           </div>
 
@@ -2086,8 +2114,8 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="py-6 text-center space-y-2">
               <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
                 {sectorDocsTotal.length > 0
-                  ? 'በገቡት ፍለጋ እና ማጣሪያ የተገኘ ሰነድ የለም።'
-                  : 'እስካሁን የተቀመጠ የዘርፍ ሰነድ የለም።'}
+                  ? translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ ሰነድ የለም።")
+                  : translateUi("እስካሁን የተቀመጠ የዘርፍ ሰነድ የለም።")}
               </p>
               {(docSearch ||
                 docCatFilter !== 'ALL' ||
@@ -2102,7 +2130,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>ማጣሪያን አጽዳ</span>
+                  <span>{translateUi("ማጣሪያን አጽዳ")}</span>
                 </button>
               )}
             </div>
@@ -2120,19 +2148,19 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     <span
                       className={`inline-flex items-center gap-1 font-semibold ${
                         doc.status === 'APPROVED'
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-brand-accent dark:text-brand-gold'
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-brand-accent dark:text-brand-gold"
                       }`}
                     >
                       {doc.status === 'APPROVED' ? (
                         <>
                           <CheckCircle2 className="h-3 w-3" />
-                          <span>የጸደቀ</span>
+                          <span>{translateUi("የጸደቀ")}</span>
                         </>
                       ) : (
                         <>
                           <Clock className="h-3 w-3" />
-                          <span>በመጠባበቅ ላይ</span>
+                          <span>{translateUi("በመጠባበቅ ላይ")}</span>
                         </>
                       )}
                     </span>
@@ -2147,7 +2175,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                     >
                       <Eye className="h-3 w-3 text-brand-primary" />
-                      <span>እይ</span>
+                      <span>{translateUi("እይ")}</span>
                     </button>
                     {doc.fileUrl && (
                       <button
@@ -2158,7 +2186,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                       >
                         <Download className="h-3 w-3" />
-                        <span>አውርድ</span>
+                        <span>{translateUi("አውርድ")}</span>
                       </button>
                     )}
                     {isSupervisor && doc.status === 'PENDING' && (
@@ -2170,7 +2198,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                       >
                         <CheckCircle2 className="h-3 w-3" />
-                        <span>አጽድቅ</span>
+                        <span>{translateUi("አጽድቅ")}</span>
                       </button>
                     )}
                     <button
@@ -2181,7 +2209,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       className="inline-flex items-center gap-1 rounded border border-red-200 dark:border-red-900 px-2 py-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
-                      <span>ሰርዝ</span>
+                      <span>{translateUi("ሰርዝ")}</span>
                     </button>
                   </div>
                 </div>
@@ -2192,18 +2220,20 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       </div>
 
       {previewDoc && (
-        <PDFViewer
-          isOpen={Boolean(previewDoc)}
-          titleAm={previewDoc.titleAm}
-          docCode={previewDoc.docCode}
-          summaryAm={previewDoc.summaryAm}
-          fileUrl={previewDoc.fileUrl}
-          fileName={previewDoc.fileName}
-          submittedBy={previewDoc.submittedBy}
-          submittedDate={previewDoc.date}
-          status={previewDoc.status}
-          onClose={() => setPreviewDoc(null)}
-        />
+        <Suspense fallback={<ModuleLoadingFallback />}>
+          <PDFViewer
+            isOpen={Boolean(previewDoc)}
+            titleAm={previewDoc.titleAm}
+            docCode={previewDoc.docCode}
+            summaryAm={previewDoc.summaryAm}
+            fileUrl={previewDoc.fileUrl}
+            fileName={previewDoc.fileName}
+            submittedBy={previewDoc.submittedBy}
+            submittedDate={previewDoc.date}
+            status={previewDoc.status}
+            onClose={() => setPreviewDoc(null)}
+          />
+        </Suspense>
       )}
 
       {/* Add Task Modal */}
@@ -2221,13 +2251,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                አዲስ የዘርፍ ተግባር መመዝገቢያ
+                {translateUi("አዲስ የዘርፍ ተግባር መመዝገቢያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setTaskModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2236,7 +2266,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <form onSubmit={handleAddTaskSubmit} className="p-5 space-y-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የተግባሩ ርዕስ
+                  {translateUi("የተግባሩ ርዕስ")}
                 </label>
                 <input
                   type="text"
@@ -2248,7 +2278,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ዝርዝር መግለጫ
+                  {translateUi("ዝርዝር መግለጫ")}
                 </label>
                 <textarea
                   rows={2}
@@ -2259,7 +2289,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  መጨረሻ ቀን
+                  {translateUi("መጨረሻ ቀን")}
                 </label>
                 <input
                   type="date"
@@ -2274,14 +2304,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setTaskModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {submitting ? 'በመመዝገብ ላይ...' : 'መዝግብ'}
+                  {submitting ? translateUi("በመመዝገብ ላይ...") : translateUi("መዝግብ")}
                 </button>
               </div>
             </form>
@@ -2304,13 +2334,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                {withYePrefix(activeSectorMeta.committeeNameAm)} ማስታወሻ
+                {withYePrefix(activeSectorMeta.committeeNameAm)} {translateUi("ማስታወሻ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setNoteModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2318,7 +2348,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <form onSubmit={handleAddNoteSubmit} className="p-5 space-y-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ርዕስ
+                  {translateUi("ርዕስ")}
                 </label>
                 <input
                   type="text"
@@ -2330,7 +2360,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ዝርዝር ዘገባ / ማስታወሻ
+                  {translateUi("ዝርዝር ዘገባ / ማስታወሻ")}
                 </label>
                 <textarea
                   rows={4}
@@ -2346,14 +2376,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setNoteModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {submitting ? 'በመመዝገብ ላይ...' : 'መዝግብ'}
+                  {submitting ? translateUi("በመመዝገብ ላይ...") : translateUi("መዝግብ")}
                 </button>
               </div>
             </form>
@@ -2376,13 +2406,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                {withYePrefix(activeSectorMeta.nameAm)} ሰነድ መጫኛ
+                {withYePrefix(activeSectorMeta.nameAm)} {translateUi("ሰነድ መጫኛ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setDocModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2392,19 +2422,19 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የሰነድ ኮድ
+                    {translateUi("የሰነድ ኮድ")}
                   </label>
                   <input
                     type="text"
                     value={docCode}
                     onChange={(e) => setDocCode(e.target.value)}
-                    placeholder="ወ12/ዘርፍ/002/2018"
+                    placeholder={translateUi("ወ12/ዘርፍ/002/2018")}
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-tabular text-ink-light dark:text-ink-dark"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    ምድብ
+                    {translateUi("ምድብ")}
                   </label>
                   <select
                     value={docCategory}
@@ -2413,16 +2443,16 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     }
                     className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-ink-light dark:text-ink-dark"
                   >
-                    <option value="ዕቅዶች">ዕቅዶች</option>
-                    <option value="ሪፖርቶች">ሪፖርቶች</option>
-                    <option value="ቃለ-ጉባኤዎች">ቃለ-ጉባኤዎች</option>
-                    <option value="መመሪያዎችና ልሳናት">መመሪያዎችና ልሳናት</option>
+                    <option value="ዕቅዶች">{translateUi("ዕቅዶች")}</option>
+                    <option value="ሪፖርቶች">{translateUi("ሪፖርቶች")}</option>
+                    <option value="ቃለ-ጉባኤዎች">{translateUi("ቃለ-ጉባኤዎች")}</option>
+                    <option value="መመሪያዎችና ልሳናት">{translateUi("መመሪያዎችና ልሳናት")}</option>
                   </select>
                 </div>
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የሰነዱ ርዕስ
+                  {translateUi("የሰነዱ ርዕስ")}
                 </label>
                 <input
                   type="text"
@@ -2434,7 +2464,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ማጠቃለያ
+                  {translateUi("ማጠቃለያ")}
                 </label>
                 <textarea
                   rows={2}
@@ -2447,7 +2477,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 <Upload className="h-4 w-4 text-brand-primary" />
                 <span>
                   {uploadingFile
-                    ? 'ፋይሉን በመጫን ላይ...'
+                    ? translateUi("ፋይሉን በመጫን ላይ...")
                     : docFileName || 'PDF ፋይል ምረጥ (አማራጭ)'}
                 </span>
                 <input
@@ -2465,14 +2495,14 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setDocModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
                   disabled={uploadingFile || submitting}
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
-                  {submitting ? 'በመጫን ላይ...' : 'ሰነዱን ጫን'}
+                  {submitting ? translateUi("በመጫን ላይ...") : translateUi("ሰነዱን ጫን")}
                 </button>
               </div>
             </form>
@@ -2495,13 +2525,13 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
-                {editingCommittee ? 'የኮሚቴ መረጃ ማስተካከያ' : 'አዲስ ኮሚቴ መመዝገቢያ'}
+                {editingCommittee ? translateUi("የኮሚቴ መረጃ ማስተካከያ") : translateUi("አዲስ ኮሚቴ መመዝገቢያ")}
               </h3>
               <button
                 type="button"
                 onClick={() => setCommitteeModalOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="ዝጋ"
+                aria-label={translateUi("ዝጋ")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2512,20 +2542,20 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             >
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  የኮሚቴው ስም
+                  {translateUi("የኮሚቴው ስም")}
                 </label>
                 <input
                   type="text"
                   required
                   value={comNameAm}
                   onChange={(e) => setComNameAm(e.target.value)}
-                  placeholder="ለምሳሌ፦ የበጎ አድራጎትና ገቢ አሰባሳቢ ኮሚቴ"
+                  placeholder={translateUi("ለምሳሌ፦ የበጎ አድራጎትና ገቢ አሰባሳቢ ኮሚቴ")}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-ink-light dark:text-ink-dark"
                 />
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ዓላማ / ኃላፊነት
+                  {translateUi("ዓላማ / ኃላፊነት")}
                 </label>
                 <input
                   type="text"
@@ -2538,7 +2568,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-ink-light dark:text-ink-dark">
-                    የኮሚቴ አባላት ዝርዝር
+                    {translateUi("የኮሚቴ አባላት ዝርዝር")}
                   </label>
                   <button
                     type="button"
@@ -2556,7 +2586,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:underline cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
-                    <span>አባል ጨምር</span>
+                    <span>{translateUi("አባል ጨምር")}</span>
                   </button>
                 </div>
 
@@ -2568,7 +2598,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     >
                       <input
                         type="text"
-                        placeholder="ሙሉ ስም"
+                        placeholder={translateUi("ሙሉ ስም")}
                         value={cm.fullNameAm}
                         onChange={(e) =>
                           setComMembersDraft((prev) =>
@@ -2583,7 +2613,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       />
                       <input
                         type="text"
-                        placeholder="ኃላፊነት"
+                        placeholder={translateUi("ኃላፊነት")}
                         value={cm.roleAm}
                         onChange={(e) =>
                           setComMembersDraft((prev) =>
@@ -2598,7 +2628,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       />
                       <input
                         type="text"
-                        placeholder="ስልክ"
+                        placeholder={translateUi("ስልክ")}
                         value={cm.phone}
                         onChange={(e) =>
                           setComMembersDraft((prev) =>
@@ -2619,7 +2649,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                           )
                         }
                         className="sm:col-span-1 flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded cursor-pointer"
-                        aria-label="አስወግድ"
+                        aria-label={translateUi("አስወግድ")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -2630,7 +2660,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
-                  ተጨማሪ ማስታወሻ
+                  {translateUi("ተጨማሪ ማስታወሻ")}
                 </label>
                 <textarea
                   rows={2}
@@ -2646,7 +2676,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   onClick={() => setCommitteeModalOpen(false)}
                   className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark cursor-pointer"
                 >
-                  ይቅር
+                  {translateUi("ይቅር")}
                 </button>
                 <button
                   type="submit"
@@ -2654,10 +2684,10 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   className="rounded-[var(--radius-control)] bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
                   {submitting
-                    ? 'በማስቀመጥ ላይ...'
+                    ? translateUi("በማስቀመጥ ላይ...")
                     : editingCommittee
-                      ? 'ለውጡን አስቀምጥ'
-                      : 'ኮሚቴውን መዝግብ'}
+                      ? translateUi("ለውጡን አስቀምጥ")
+                      : translateUi("ኮሚቴውን መዝግብ")}
                 </button>
               </div>
             </form>
