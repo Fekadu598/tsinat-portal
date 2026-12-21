@@ -444,7 +444,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       // Keep session intact across refresh/transient network/CORS/server errors.
       // Only explicit logout clears auth state.
     }
-  }, []);  }, []);
+  }, []);
 
   useEffect(() => {
     const restore = async () => {
@@ -515,7 +515,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : "???? ???????",
+        error: err instanceof Error ? err.message : "መግባት አልተሳካም።",
       };
     }
   };
@@ -543,7 +543,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : "????? ???????",
+        error: err instanceof Error ? err.message : "ምዝገባው አልተሳካም።",
       };
     }
   };
