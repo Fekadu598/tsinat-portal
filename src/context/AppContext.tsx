@@ -5,7 +5,7 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { apiFetch, getAuthToken, setAuthToken } from '../services/apiClient';
+import { apiFetch, getAuthToken, readStoredAuthAccount, setAuthToken, setStoredAuthAccount } from '../services/apiClient';
 import type {
   FamilyMeetingMinute,
   CallAnnouncement,
@@ -362,7 +362,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const todayDate = getTodayIso();
   const [theme, setThemeState] = useState<Theme>(() => readTheme());
-  const [currentAccount, setCurrentAccount] = useState<HibretAccount | null>(null);
+  const [currentAccount, setCurrentAccount] = useState<HibretAccount | null>(() => readStoredAuthAccount<HibretAccount>());
   const [accounts, setAccounts] = useState<HibretAccount[]>([]);
   const [loginDirectory, setLoginDirectory] = useState<LoginDirectoryAccount[]>([]);
   const [hasChairpersonPassword, setHasChairpersonPassword] = useState<boolean>(true);
@@ -425,6 +425,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const ws = await apiFetch<WorkspacePayload>('/api/workspace');
       setCurrentAccount(ws.account);
+      setStoredAuthAccount(ws.account);
       setHasDocsVaultPassword(Boolean(ws.hasDocsVaultPassword));
       setAccounts(ws.accounts || []);
       setNewsPosts(ws.newsPosts || []);
@@ -439,15 +440,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setExperienceMedia(ws.experienceMedia || []);
       setForms(ws.forms || EMPTY_FORMS);
       setFormApprovals(ws.formApprovals || {});
-    } catch (err) {
-      // session expired or offline
-      const message = err instanceof Error ? err.message : '';
-      if (message.includes('ጊዜው አልፏል') || message.includes('እባክዎ እንደገና ይግቡ') || message.includes('መጀመሪያ መግባት')) {
-        setAuthToken(null);
-        setCurrentAccount(null);
-      }
+    } catch {
+      // Keep session intact across refresh/transient network/CORS/server errors.
+      // Only explicit logout clears auth state.
     }
-  }, []);
+  }, []);  }, []);
 
   useEffect(() => {
     const restore = async () => {
@@ -480,6 +477,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       setAuthToken(res.token);
       setCurrentAccount(res.account);
+      setStoredAuthAccount(res.account);
       setHasChairpersonPassword(true);
       await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
       return { ok: true, account: res.account };
@@ -511,12 +509,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       setAuthToken(res.token);
       setCurrentAccount(res.account);
+      setStoredAuthAccount(res.account);
       await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
       return { ok: true, account: res.account };
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : "መግባት አልተቻለም።",
+        error: err instanceof Error ? err.message : "???? ???????",
       };
     }
   };
@@ -538,18 +537,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       setAuthToken(res.token);
       setCurrentAccount(res.account);
+      setStoredAuthAccount(res.account);
       await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
       return { ok: true, account: res.account };
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : "ምዝገባው አልተሳካም።",
+        error: err instanceof Error ? err.message : "????? ???????",
       };
     }
   };
 
   const logout = () => {
+    // Explicit logout only.
     setAuthToken(null);
+    setStoredAuthAccount(null);
     setCurrentAccount(null);
     setAccounts([]);
     setNewsPosts([]);
@@ -564,7 +566,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setExperienceMedia([]);
     setForms(EMPTY_FORMS);
     setFormApprovals({});
-    void refreshPublicAndDirectory();
   };
 
   const createManagedAccount: AppContextValue['createManagedAccount'] = async (
@@ -629,6 +630,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       body: JSON.stringify(updates),
     });
     setCurrentAccount(res.account);
+    setStoredAuthAccount(res.account);
     await refreshPublicAndDirectory();
   };
 

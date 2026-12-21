@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -17,9 +18,30 @@ export const UPLOADS_DIR = path.resolve(
 );
 export const DB_FILE_PATH = path.join(DATA_DIR, 'portal-db.json');
 
-// Session signing key: read from process.env with a secure random per-boot fallback
-export const SESSION_SECRET: string =
-  process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+function resolveSessionSecret(): string {
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret) return envSecret;
+
+  // Persist a generated secret in durable DATA_DIR so sessions survive restarts
+  // when SESSION_SECRET env is not explicitly configured.
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const secretPath = path.join(DATA_DIR, '.session-secret');
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, 'utf8').trim();
+      if (existing) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretPath, generated, { encoding: 'utf8', mode: 0o600 });
+    return generated;
+  } catch {
+    // Fallback (non-persistent) only if disk is unavailable.
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+// Session signing key: env first, then durable DATA_DIR secret, then ephemeral fallback.
+export const SESSION_SECRET: string = resolveSessionSecret();
 
 export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
