@@ -572,7 +572,7 @@ authRoutes.patch('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const result = await mutateDatabase((db) => {
       const acc = db.accounts.find((a) => a.id === req.account!.id);
-      if (!acc) return { ok: false as const, status: 404, error: '???? ???????' };
+      if (!acc) return { ok: false as const, status: 404, error: 'መለያው አልተገኘም።' };
       const previousAvatarUrl = typeof acc.avatarUrl === 'string' ? acc.avatarUrl : '';
 
       if (typeof body.fullNameAm === 'string' && body.fullNameAm.trim()) {

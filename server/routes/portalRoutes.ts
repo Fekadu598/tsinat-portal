@@ -544,7 +544,7 @@ portalRoutes.delete(
     const id = String(req.params.id || '').trim();
     if (id === 'acc-chair' || id === req.account!.id) {
       res.status(400).json({
-        error: '??? ?? ??????? ??? ???? ??????',
+        error: 'ዋናውን ሰብሳቢ ወይም የራስዎን መለያ ማሰር አይቻልም።',
       });
       return;
     }
@@ -573,7 +573,7 @@ portalRoutes.delete(
       return { ok: true as const, deletedFileStoredNames };
     });
     if (!result.ok) {
-      res.status(404).json({ error: '???? ???????' });
+      res.status(404).json({ error: 'መለያው አልተገኘም።' });
       return;
     }
     for (const storedName of result.deletedFileStoredNames || []) {
@@ -924,7 +924,7 @@ portalRoutes.delete(
     const id = String(req.params.id || '');
     const result = await mutateDatabase((db) => {
       const idx = db.documents.findIndex((d) => d.id === id);
-      if (idx === -1) return { ok: false as const, status: 404, error: '??? ???????' };
+      if (idx === -1) return { ok: false as const, status: 404, error: 'ሰነዱ አልተገኘም።' };
       const target = db.documents[idx];
       const allowed =
         isSupervisorRole(acc) ||
@@ -934,7 +934,7 @@ portalRoutes.delete(
           canAccessCommittee(acc, target.committeeId)) ||
         (target.scope === 'FAMILY' && target.familyId && canManageFamily(acc, target.familyId));
       if (!allowed) {
-        return { ok: false as const, status: 403, error: '???? ????? ??? ??????' };
+        return { ok: false as const, status: 403, error: 'ይህን ሰነድ የማሰር ፈቃድ የለዎትም።' };
       }
       db.documents.splice(idx, 1);
 

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getHibretRoleLabelAm } from '../../data/hibretUiMetadata';
+import { usePersistentImageUrl } from '../../hooks/usePersistentImageUrl';
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher';
 import type { AppSection } from '../../pages/HomePage';
 import { FeedbackToast } from '../common/FeedbackToast';
@@ -56,6 +57,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   const { t: translateUi } = useI18n();
   const { currentAccount, isSupervisor, theme, toggleTheme, logout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const avatarSrc = usePersistentImageUrl(currentAccount?.avatarUrl);
 
   const roleLabelAm = currentAccount
     ? getHibretRoleLabelAm(
@@ -247,9 +249,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               }`}
             >
               <div className="flex items-center gap-3">
-                {currentAccount.avatarUrl ? (
+                {avatarSrc ? (
                   <img
-                    src={currentAccount.avatarUrl}
+                    src={avatarSrc}
                     alt={currentAccount.fullNameAm}
                     className="h-10 w-10 shrink-0 rounded-full object-cover border border-brand-primary/30"
                   />
@@ -395,9 +397,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 }`}
                 title={translateUi("የግል መገለጫ")}
               >
-                {currentAccount.avatarUrl ? (
+                {avatarSrc ? (
                   <img
-                    src={currentAccount.avatarUrl}
+                    src={avatarSrc}
                     alt={currentAccount.fullNameAm}
                     className="h-6 w-6 rounded-full object-cover"
                   />

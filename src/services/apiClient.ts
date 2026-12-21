@@ -90,7 +90,7 @@ export async function apiFetch<T>(
       headers,
     });
   } catch {
-    throw new ApiError('????? ?? ????? ???? ???????');
+    throw new ApiError('እባክዎ የአገልጋዩን ግንኙነት ይፈትሹ።');
   }
 
   const text = await res.text();
@@ -102,7 +102,7 @@ export async function apiFetch<T>(
     invalidJson = Boolean(text);
   }
 
-  const connectionError = '????? ?? ????? ???? ???????';
+  const connectionError = 'እባክዎ የአገልጋዩን ግንኙነት ይፈትሹ።';
   if (res.ok && invalidJson) {
     throw new ApiError(connectionError, res.status);
   }
@@ -110,7 +110,7 @@ export async function apiFetch<T>(
   if (!res.ok) {
     const errMsg =
       (parsed && typeof parsed.error === 'string' && parsed.error) ||
-      (res.status === 401 ? '????? ??? ????? ???? ????? ????' : connectionError);
+      (res.status === 401 ? 'ይህን ተግባር ለማከናወን እባክዎ በመለያዎ ይግቡ።' : connectionError);
     throw new ApiError(errMsg, res.status);
   }
 

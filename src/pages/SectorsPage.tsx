@@ -1189,8 +1189,8 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   <Upload className="h-4 w-4 text-brand-primary" />
                   <span>
                     {uploadingFile
-                      ? translateUi("???? ???? ??...")
-                      : docFileName || 'PDF ??? ??? (????)'}
+                      ? translateUi("ፋይሉ በመጫን ላይ ነው...")
+                      : docFileName || 'PDF ፋይል ይምረጡ (አማራጭ)'}
                   </span>
                   <input
                     type="file"
@@ -1212,7 +1212,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 active:bg-red-100 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
-                      <span>{translateUi('???')}</span>
+                      <span>{translateUi('አንሳ')}</span>
                     </button>
                   </div>
                 )}
@@ -1227,7 +1227,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
-                        <span>{translateUi('???')}</span>
+                        <span>{translateUi('አንሳ')}</span>
                       </button>
                     </div>
                   )}

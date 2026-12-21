@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { usePersistentImageUrl } from '../hooks/usePersistentImageUrl';
 import {
   getHibretRoleLabelAm,
   HIBRET_FAMILIES_META,
@@ -163,6 +164,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
     currentAccount?.avatarUrl
   );
+  const avatarSrc = usePersistentImageUrl(avatarUrl);
 
   const [profileSavedMsg, setProfileSavedMsg] = useState('');
   const [profileErrorMsg, setProfileErrorMsg] = useState('');
@@ -455,7 +457,6 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
     try {
       const file = await dataUrlToImageFile(captured, `profile-${currentAccount?.id || 'avatar'}.jpg`);
       const uploaded = await uploadFileToServer(file);
-      setAvatarUrl(uploaded.url);
       await updateOwnProfile({
         fullNameAm,
         phone,
@@ -463,9 +464,11 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         personalPlan,
         avatarUrl: uploaded.url,
       });
-      setProfileSavedMsg('?????? ??? ????? ??????');
+      // Reflect the new photo only after it is durably saved on the server.
+      setAvatarUrl(uploaded.url);
+      setProfileSavedMsg('የመገለጫ ፎቶዎ ተቀምጧል።');
     } catch {
-      setAvatarError('???? ???? ???????');
+      setAvatarError('ፎቶውን ማስቀመጥ አልተቻለም።');
     }
     closeCamera();
   };
@@ -476,7 +479,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
     if (!file) return;
     setAvatarError('');
     if (!file.type.startsWith('image/')) {
-      setAvatarError('???? ????? ??? ??? ?????');
+      setAvatarError('ምስል ብቻ መምረጥ ይችላሉ።');
       return;
     }
     try {
@@ -486,7 +489,6 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         (file.name.replace(/\.[^.]+$/, '') || 'profile') + '.jpg'
       );
       const uploaded = await uploadFileToServer(resizedFile);
-      setAvatarUrl(uploaded.url);
       await updateOwnProfile({
         fullNameAm,
         phone,
@@ -494,14 +496,15 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         personalPlan,
         avatarUrl: uploaded.url,
       });
-      setProfileSavedMsg('?????? ??? ??????');
+      // Reflect the new photo only after it is durably saved on the server.
+      setAvatarUrl(uploaded.url);
+      setProfileSavedMsg('ፎቶዎ ተቀምጧል።');
     } catch {
-      setAvatarError('???? ??? ??????? ???? ??? ??? ?????');
+      setAvatarError('ፎቶውን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።');
     }
   };
 
   const handleRemoveAvatar = async () => {
-    setAvatarUrl(undefined);
     try {
       await updateOwnProfile({
         fullNameAm,
@@ -510,6 +513,8 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         personalPlan,
         avatarUrl: null,
       });
+      // Clear the photo only after the server has removed it.
+      setAvatarUrl(undefined);
       setProfileSavedMsg('የመገለጫ ፎቶዎ ተነስቷል።');
     } catch {
       setAvatarError('ፎቶውን ማንሳት አልተቻለም።');
@@ -527,7 +532,6 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         const file = await dataUrlToImageFile(avatarToSave, `profile-${currentAccount?.id || 'avatar'}.jpg`);
         const uploaded = await uploadFileToServer(file);
         avatarToSave = uploaded.url;
-        setAvatarUrl(uploaded.url);
       }
       await updateOwnProfile({
         fullNameAm,
@@ -536,10 +540,11 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         personalPlan,
         avatarUrl: avatarToSave,
       });
-      setProfileSavedMsg('???? ?????? ????? ????? ??????');
+      if (avatarToSave) setAvatarUrl(avatarToSave);
+      setProfileSavedMsg('መገለጫዎ ተቀምጧል።');
     } catch (err) {
       setProfileErrorMsg(
-        err instanceof Error ? err.message : translateUi("?????? ???? ???????")
+        err instanceof Error ? err.message : translateUi("መገለጫውን ማስቀመጥ አልተቻለም።")
       );
     }
   };
@@ -692,9 +697,9 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
         <div className="p-6 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
             <div className="relative shrink-0 self-start sm:self-auto">
-              {avatarUrl ? (
+              {avatarSrc ? (
                 <img
-                  src={avatarUrl}
+                  src={avatarSrc}
                   alt={currentAccount.fullNameAm}
                   className="h-24 w-24 sm:h-28 sm:w-28 rounded-full object-cover border-2 border-brand-primary/30 bg-slate-100 dark:bg-slate-800"
                 />
