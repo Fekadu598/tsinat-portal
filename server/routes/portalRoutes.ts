@@ -1795,7 +1795,7 @@ portalRoutes.delete(
     const acc = req.account!;
     const familyId = Number(req.params.familyId);
     const id = String(req.params.id || '');
-    if (![1,2,3,4].includes(familyId) || !canUploadFamilyMinutes(acc, familyId)) {
+    if (![1,2,3,4].includes(familyId) || !(canUploadFamilyMinutes(acc, familyId) || canReviewFamilyMinutes(acc))) {
       res.status(403).json({ error: 'የዚህን የቤተሰብ ውይይት ለመሰረዝ ፈቃድ የለዎትም።' });
       return;
     }

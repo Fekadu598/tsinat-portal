@@ -120,6 +120,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
     approveDocument,
     deleteDocument,
     reviewFamilyMeetingMinute,
+    deleteFamilyMeetingMinute,
     addSectorTask,
     updateSectorTaskStatus,
     addCommitteeNote,
@@ -1542,6 +1543,16 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       {activeSectorId === 'politics' && (() => {
         const minutes = (familyMeetingMinutes || []).slice().sort((a:any,b:any)=> (Number(a.familyId)-Number(b.familyId)) || (Number(a.slot)-Number(b.slot)));
         const canReview = isSupervisor || (currentAccount?.role === 'COORDINATOR' && currentAccount.sectorId === 'politics');
+        const canDelete = canReview;
+        const deleteMinute = async (m: any) => {
+          if (!window.confirm(translateUi("ይህን የቤተሰብ ውይይት መዝገብ ሰርዝ?"))) return;
+          try {
+            await deleteFamilyMeetingMinute(m.familyId, m.id);
+            notifySuccess(translateUi("የቤተሰብ ውይይት መዝገብ ተሰርዟል።"));
+          } catch (error) {
+            notifyError(error instanceof Error ? error.message : translateUi("አልተሳካም።"));
+          }
+        };
         const familyName = (id: any) => (HIBRET_FAMILIES_META.find(f=>Number(f.id)===Number(id))?.nameAm) || ('ቤተሰብ ' + id);
         return (
           <section className="mb-6 rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-sm">
@@ -1592,6 +1603,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         ) : locked ? (
                           <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span>
                         ) : null}
+                        {canDelete && <button type="button" onClick={() => void deleteMinute(m)} aria-label={translateUi("ሰርዝ")} className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-red-200 px-3 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"><Trash2 className="h-3.5 w-3.5" />{translateUi("ሰርዝ")}</button>}
                       </div>
                     </div>
                   );
@@ -1611,7 +1623,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       <td className="px-3 py-2 min-w-[180px]"><div className="font-medium text-ink-light dark:text-ink-dark">{m.discussionTopic}</div><div className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</div></td>
                       <td className="px-3 py-2"><span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>{locked ? translateUi("የተጠበቀ") : translateUi("የተመዘገበ")}</span></td>
                       <td className="px-3 py-2"><a href={m.fileUrl} target="_blank" rel="noreferrer" className="text-brand-primary hover:underline">{translateUi("ክፈት")}</a></td>
-                      <td className="px-3 py-2">{canReview && !locked ? (<button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">{translateUi("ገምግም እና ቆልፍ")}</button>) : (locked ? <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span> : <span className="text-[10px] text-slate-400">-</span>)}</td>
+                      <td className="px-3 py-2"><div className="flex items-center gap-2">{canReview && !locked ? (<button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">{translateUi("ገምግም እና ቆልፍ")}</button>) : (locked ? <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span> : <span className="text-[10px] text-slate-400">-</span>)}{canDelete && <button type="button" onClick={() => void deleteMinute(m)} aria-label={translateUi("ሰርዝ")} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"><Trash2 className="h-3 w-3" />{translateUi("ሰርዝ")}</button>}</div></td>
                     </tr>);
                   })}
                 </tbody>
