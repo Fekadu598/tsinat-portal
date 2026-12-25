@@ -87,17 +87,18 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     rawBase64 = match[2];
   }
 
-  const ext = ALLOWED_MIME_EXTENSIONS[detectedMime];
-  if (!ext) {
-    res.status(400).json({ error: 'Unsupported file type. Allowed: PDF, PNG/JPEG/WEBP, MP4/WEBM, TXT.' });
-    return;
-  }
-
+  // Allow all PDF documents (detected via buffer signature), plus the whitelist types
   let buffer: Buffer;
   try {
     buffer = Buffer.from(rawBase64, 'base64');
   } catch {
     res.status(400).json({ error: 'Could not decode file.' });
+    return;
+  }
+  const isPdf = detectedMime === 'application/pdf' || detectMimeFromBuffer(buffer) === 'application/pdf';
+  const ext = isPdf ? '.pdf' : ALLOWED_MIME_EXTENSIONS[detectedMime];
+  if (!ext) {
+    res.status(400).json({ error: 'Unsupported file type. Allowed: PDF, PNG/JPEG/WEBP, MP4/WEBM, TXT.' });
     return;
   }
 

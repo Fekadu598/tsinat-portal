@@ -1760,19 +1760,22 @@ portalRoutes.patch(
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
     const secure = body.secure === true;
-    if (!secure) {
-      res.status(400).json({ error: 'የማረጋገጫ ቃለ-ጉባኤ ለመቆለፍ ብቻ ይደገፋል።' });
-      return;
-    }
     try {
       let updated = null;
       await mutateDatabase((db) => {
         if (!db.familyMeetingMinutes) db.familyMeetingMinutes = [];
         const rec = db.familyMeetingMinutes.find((m) => m.id === id && m.familyId === familyId);
         if (!rec) throw new Error('NOT_FOUND');
-        if (rec.isSecured || rec.status === 'secured') throw new Error('ALREADY_SECURED');
-        rec.isSecured = true;
-        rec.status = 'secured';
+        if (secure) {
+          // Lock: only allow locking if not already secured
+          if (rec.isSecured || rec.status === 'secured') throw new Error('ALREADY_SECURED');
+          rec.isSecured = true;
+          rec.status = 'secured';
+        } else {
+          // Unlock: always allow unlocking; reset status to draft
+          rec.isSecured = false;
+          rec.status = 'draft' as const;
+        }
         rec.reviewedById = acc.id;
         rec.reviewedByName = acc.fullNameAm;
         rec.reviewedByRole = acc.role;
@@ -1806,6 +1809,8 @@ portalRoutes.delete(
         const idx = db.familyMeetingMinutes.findIndex((m) => m.id === id && m.familyId === familyId);
         if (idx < 0) throw new Error('NOT_FOUND');
         const rec = db.familyMeetingMinutes[idx];
+        // Allow deletion only if the minute is NOT secured/locked
+        if (rec.isSecured || rec.status === 'secured') throw new Error('ተቆልፎ ወደ ዘርፍ የገባ ቃለ-ጉባኤ መሰረዝ አይቻልም።');
         deletedFileUrl = rec.fileUrl || '';
         db.familyMeetingMinutes.splice(idx, 1);
       });
@@ -1834,6 +1839,7 @@ portalRoutes.delete(
       res.json({ ok: true });
     } catch (err: any) {
       if (err?.message === 'NOT_FOUND') return res.status(404).json({ error: 'ቃለ-ጉባኤ አልተገኘም።' });
+      if (err?.message === 'ተቆልፎ ወደ ዘርፍ የገባ ቃለ-ጉባኤ መሰረዝ አይቻልም።') return res.status(409).json({ error: 'ተቆልፎ ወደ ዘርፍ የገባ ቃለ-ጉባኤ መሰረዝ አይቻልም።' });
       return res.status(500).json({ error: 'ቃለ-ጉባኤን መሰረዝ አልተቻለም።' });
     }
   }
