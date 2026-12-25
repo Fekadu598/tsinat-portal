@@ -1,6 +1,15 @@
 import { Router } from 'express';
-import fs from 'fs';
-import { HIBRET_FAMILIES_META, HIBRET_SECTORS_META } from '../../src/data/hibretSeedData.ts';
+const HIBRET_FAMILIES_META: Array<{ id: number; nameAm: string; meetingDayAm: string; meetingTimeAm: string }> = [
+  { id: 1, nameAm: 'ህዳሴ ቤተሰብ', meetingDayAm: 'ማክሰኞ', meetingTimeAm: '10:00' },
+  { id: 2, nameAm: 'ብርሃን ቤተሰብ', meetingDayAm: 'ረቡዕ', meetingTimeAm: '10:00' },
+  { id: 3, nameAm: 'አብርሆት ቤተሰብ', meetingDayAm: 'ሐሙስ', meetingTimeAm: '10:00' },
+  { id: 4, nameAm: 'በኩር ልጅ ቤተሰብ', meetingDayAm: 'አርብ', meetingTimeAm: '10:00' },
+];
+const HIBRET_SECTORS_META: Array<{ id: CoordinatorSectorId; nameAm: string }> = [
+  { id: 'politics', nameAm: 'ፖለቲካ ዘርፍ' },
+  { id: 'organization', nameAm: 'አደረጃጀት ዘርፍ' },
+  { id: 'finance', nameAm: 'ፋይናንስ ዘርፍ' },
+];
 import {
   ensureLoginTargetAccounts,
   findLoginTarget,
@@ -16,7 +25,7 @@ import {
   verifyPassword,
   verifyPasswordAsync,
 } from '../security.ts';
-import { loadDatabase, mutateDatabase, resolveSafeUploadPath } from '../store.ts';
+import { deletePortalFile, ensureStoreReady, mutateDatabase } from '../store.ts';
 import type {
   CoordinatorSectorId,
   FamilyId,
@@ -39,8 +48,8 @@ function getTodayIso(): string {
 // Public directory for the Login selector (returns zero passwords/hashes/phones)
 // Only the one shared login account for each role group is exposed:
 // ሰብሳቢ, ምክትል ሰብሳቢ, the three sectors, and the four families.
-authRoutes.get('/directory', (_req, res) => {
-  const db = loadDatabase();
+authRoutes.get('/directory', async (_req, res) => {
+  const db = await ensureStoreReady();
   const chair = db.accounts.find((a) => a.id === 'acc-chair');
 
   const sectorAccountSuffix: Record<CoordinatorSectorId, string> = {
@@ -70,7 +79,7 @@ authRoutes.get('/directory', (_req, res) => {
   for (const sector of HIBRET_SECTORS_META) {
     pickShared(
       (a) => a.role === 'COORDINATOR' && a.sectorId === sector.id,
-      `acc-coord-${sectorAccountSuffix[sector.id]}`
+      `acc-coord-${sectorAccountSuffix[sector.id as CoordinatorSectorId]}`
     );
   }
 
@@ -101,12 +110,12 @@ authRoutes.get('/directory', (_req, res) => {
 });
 
 function isPasswordTaken(
-  db: ReturnType<typeof loadDatabase>,
+  db: Awaited<ReturnType<typeof ensureStoreReady>>,
   password: string,
   excludeAccountId?: string
 ): boolean {
   return db.accounts.some(
-    (a) =>
+    (a: ServerAccountRecord) =>
       a.id !== excludeAccountId &&
       Boolean(a.passwordHash) &&
       verifyPassword(password, a.passwordHash)
@@ -114,7 +123,7 @@ function isPasswordTaken(
 }
 
 async function isPasswordTakenAsync(
-  db: ReturnType<typeof loadDatabase>,
+  db: Awaited<ReturnType<typeof ensureStoreReady>>,
   password: string,
   excludeAccountId?: string
 ): Promise<boolean> {
@@ -131,7 +140,7 @@ async function isPasswordTakenAsync(
 }
 
 // One-time first-run Chairperson password claim when CHAIRPERSON_PASSCODE is unset
-authRoutes.post('/bootstrap-chair', async (req, res) => {
+authRoutes.post('/bootstrap-chair', async (req, res, next) => {
   if (process.env.CHAIRPERSON_PASSCODE?.trim()) {
     res.status(409).json({
       error: 'የዋና ሰብሳቢ የይለፍ ቃል በአገልጋዩ ቅንብር አስቀድሞ ተዘጋጅቷል።',
@@ -182,8 +191,8 @@ authRoutes.post('/bootstrap-chair', async (req, res) => {
     }
 
     res.json({ token: result.token, account: result.account });
-  } catch {
-    res.status(500).json({ error: 'የዋና ሰብሳቢ መለያን ማስጀመር አልተቻለም።' });
+  } catch (err) {
+    next(err);
   }
 });
 
@@ -243,13 +252,13 @@ authRoutes.post('/login', async (req, res) => {
     return;
   }
 
-  let db = loadDatabase();
+  let db = await ensureStoreReady();
   let target = db.accounts.find((a) => a.id === accountId);
   if (!target && targetDescriptor) {
     await mutateDatabase((mutableDb) => {
       ensureLoginTargetAccounts(mutableDb);
     });
-    db = loadDatabase();
+    db = await ensureStoreReady();
     target = db.accounts.find((a) => a.id === accountId);
   }
   if (!target) {
@@ -587,6 +596,7 @@ authRoutes.patch('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
       if (typeof body.personalPlan === 'string') {
         acc.personalPlan = body.personalPlan.trim() || undefined;
       }
+      let deletedAvatarFileId: string | null = null;
       let deletedAvatarStoredName: string | null = null;
       if ('avatarUrl' in body) {
         if (
@@ -612,25 +622,26 @@ authRoutes.patch('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
             const idx = (db.files || []).findIndex((f) => f.id === oldFileId);
             if (idx !== -1) {
               const [meta] = db.files.splice(idx, 1);
+              deletedAvatarFileId = oldFileId;
               deletedAvatarStoredName = meta.storedName;
             }
           }
         }
       }
-      return { ok: true as const, account: sanitizeAccount(acc), deletedAvatarStoredName };
+      return { ok: true as const, account: sanitizeAccount(acc), deletedAvatarFileId, deletedAvatarStoredName };
     });
 
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    if (result.deletedAvatarStoredName) {
-      const targetPath = resolveSafeUploadPath(result.deletedAvatarStoredName);
-      if (targetPath && fs.existsSync(targetPath)) {
-        try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+    if (result.deletedAvatarFileId) {
+      try {
+        await deletePortalFile(result.deletedAvatarFileId, result.deletedAvatarStoredName ?? undefined);
+      } catch (err) {
+        console.warn('[auth] failed to delete old avatar blob', err);
       }
     }
-
     res.json({ account: result.account });
   } catch {
     res.status(500).json({ error: 'መገለጫውን ማዘመን አልተቻለም።' });
@@ -640,7 +651,7 @@ authRoutes.patch('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
 authRoutes.post(
   '/change-password',
   requireAuth,
-  async (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res, next) => {
     const currentPassword =
       typeof req.body?.currentPassword === 'string'
         ? req.body.currentPassword.trim()
@@ -653,6 +664,14 @@ authRoutes.post(
     if (newPassword.length < 4) {
       res.status(400).json({
         error: 'አዲሱ የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+      });
+      return;
+    }
+
+    const managedTarget = findLoginTargetByAccountId(req.account!.id);
+    if (managedTarget && process.env[managedTarget.passcodeEnv]?.trim()) {
+      res.status(409).json({
+        error: 'ይህ የይለፍ ቃል በአገልጋዩ .env ቅንብር የተያዘ ስለሆነ ከዚያ ይቀየራል።',
       });
       return;
     }
@@ -686,8 +705,8 @@ authRoutes.post(
         return;
       }
       res.json({ ok: true });
-    } catch {
-      res.status(500).json({ error: 'የይለፍ ቃሉን መቀየር አልተቻለም።' });
+    } catch (err) {
+      next(err);
     }
   }
 );
@@ -739,7 +758,7 @@ authRoutes.post(
 authRoutes.post(
   '/vault/verify',
   requireAuth,
-  (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res) => {
     if (!isSupervisorRole(req.account!)) {
       res.status(403).json({
         error: 'የሰነዶች ማህደር ለሕብረቱ ሰብሳቢ እና ምክትል ሰብሳቢ ብቻ የተወሰነ ነው።',
@@ -748,7 +767,7 @@ authRoutes.post(
     }
     const password =
       typeof req.body?.password === 'string' ? req.body.password.trim() : '';
-    const db = loadDatabase();
+    const db = await ensureStoreReady();
     if (!db.docsVaultPasswordHash) {
       res.status(409).json({
         needsSetup: true,

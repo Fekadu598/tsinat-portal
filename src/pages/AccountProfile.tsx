@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/I18nContext';
+﻿import { useI18n } from '../i18n/I18nContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
@@ -171,6 +171,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
   const [profileSavedMsg, setProfileSavedMsg] = useState('');
   const [profileErrorMsg, setProfileErrorMsg] = useState('');
   const [avatarError, setAvatarError] = useState('');
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
 
   // Password change state
   const [currentPin, setCurrentPin] = useState('');
@@ -565,6 +566,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       });
       if (avatarToSave) setAvatarUrl(avatarToSave);
       setProfileSavedMsg('መገለጫዎ ተቀምጧል።');
+      setIsEditingProfile(false);
     } catch (err) {
       setProfileErrorMsg(
         err instanceof Error ? err.message : translateUi("መገለጫውን ማስቀመጥ አልተቻለም።")
@@ -715,9 +717,9 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       </div>
 
       {/* Identity Banner */}
-      <section className="overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-[var(--shadow-card)]">
-        <div className="h-1.5 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-        <div className="p-6 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+      <section className="overflow-visible rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-[var(--shadow-card)]">
+        <div className="h-1.5 w-full rounded-t-[var(--radius-card)] bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
+        <div className="p-4 sm:p-6 flex flex-col gap-5 sm:gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
             <div
               ref={photoMenuRef}
@@ -747,7 +749,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               {photoMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute left-0 top-full z-20 mt-2 w-52 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark p-1.5 shadow-[var(--shadow-card)]"
+                  className="absolute left-0 top-full z-[70] mt-2 w-52 max-w-[calc(100vw-3rem)] rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark p-1.5 shadow-[var(--shadow-card)]"
                 >
                   <button
                     type="button"
@@ -851,20 +853,62 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left 2 Columns */}
         <div className="space-y-6 lg:col-span-2">
-          <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-6 shadow-[var(--shadow-card)]">
-            <div className="flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-4">
-              <UserIcon className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
-              <div>
-                <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
-                  {translateUi("የግል እና የሕብረት መረጃ")}
-                </h2>
-                <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  {translateUi("ስምዎን፣ የመገኛ ስልክዎን እና የግል የሕብረት ዕቅድዎን ማዘመን ይችላሉ።")}
-                </p>
+          <section className="relative rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-4 sm:p-6 shadow-[var(--shadow-card)]">
+            <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <UserIcon className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
+                <div>
+                  <h2 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
+                    {translateUi("የግል መረጃ ማስተካከያ")}
+                  </h2>
+                  <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                    {translateUi("ስም፣ ስልክ፣ ስራ እና የግል እቅድ መረጃዎን ያዘምኑ")}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => { setPhotoMenuOpen(false); setProfileErrorMsg(''); setProfileSavedMsg(''); setIsEditingProfile((v) => !v); }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/15 px-4 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary/10 cursor-pointer"
+                aria-expanded={isEditingProfile}
+                aria-controls="profile-edit-form"
+              >
+                <Edit3 className="h-4 w-4" />
+                <span>{isEditingProfile ? translateUi("ዝጋ") : translateUi("ፕሮፋይል ኤዲት")}</span>
+              </button>
             </div>
 
+            {!isEditingProfile ? (
+              <div className="mt-4 space-y-3">
+                {profileSavedMsg && (
+                  <div role="status" className="flex items-center gap-2 rounded-[var(--radius-control)] border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>{profileSavedMsg}</span>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
+                  <div className="rounded-[var(--radius-control)] bg-slate-50 dark:bg-slate-900/40 p-3">
+                    <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">{translateUi("ሙሉ ስም (ከአያት)")}</p>
+                    <p className="mt-1 font-semibold text-ink-light dark:text-ink-dark break-words">{currentAccount.fullNameAm || '-'}</p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] bg-slate-50 dark:bg-slate-900/40 p-3">
+                    <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">{translateUi("ስልክ ቁጥር")}</p>
+                    <p className="mt-1 font-mono-tabular font-semibold text-ink-light dark:text-ink-dark break-words">{currentAccount.phone || '-'}</p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] bg-slate-50 dark:bg-slate-900/40 p-3">
+                    <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">{translateUi("ሥራ / የትምህርት ዘርፍ")}</p>
+                    <p className="mt-1 font-semibold text-ink-light dark:text-ink-dark break-words">{currentAccount.occupationAm || '-'}</p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] bg-slate-50 dark:bg-slate-900/40 p-3">
+                    <p className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark">{translateUi("የግል የአገልግሎት እቅድ ማስታወሻ")}</p>
+                    <p className="mt-1 text-ink-light dark:text-ink-dark break-words whitespace-pre-wrap">{currentAccount.personalPlan || '-'}</p>
+                  </div>
+                </div>
+                <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">{translateUi("ፎቶ/ምስል ለመቀየር ከላይ ባለው የፕሮፋይል ምስል ላይ «ኤዲት» ይጫኑ።")}</p>
+              </div>
+            ) : (
             <form
+              id="profile-edit-form"
               onSubmit={(e) => void handleSaveProfile(e)}
               className="mt-5 space-y-4"
             >
@@ -885,6 +929,39 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   <span>{profileSavedMsg}</span>
                 </div>
               )}
+
+              <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] border border-dashed border-slate-300 dark:border-slate-700 p-3">
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={currentAccount.fullNameAm}
+                    className="h-12 w-12 shrink-0 rounded-full object-cover border border-brand-primary/30 bg-slate-100 dark:bg-slate-800"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-brand-primary/30 bg-brand-primary text-sm font-bold text-white">
+                    {getInitials(currentAccount.fullNameAm)}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-ink-light dark:text-ink-dark">
+                    {translateUi("የመገለጫ ፎቶ ማርም")}
+                  </p>
+                  <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                    {translateUi("ፎቶ ከመሣሪያዎ ይምረጡ (አማራጭ)")}
+                  </p>
+                  {avatarError && (
+                    <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">{avatarError}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft dark:bg-brand-primary/15 px-3 py-2 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary/10 cursor-pointer"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>{translateUi("ፎቶ ጫን")}</span>
+                </button>
+              </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -940,21 +1017,39 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
 
               <div className="flex flex-col gap-3 border-t border-slate-200 dark:border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  {translateUi("ሁሉም ለውጦች በራሱ አገልጋይ ላይ በአስተማማኝ ሁኔታ ይቀመጣሉ።")}
+                  {translateUi("ይህ መረጃ በሁሉም የስርዓቱ ዘርፎች ላይ ይታያል")}
                 </p>
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover transition-colors cursor-pointer shrink-0"
-                >
-                  <Save className="h-4 w-4" />
-                  <span>{translateUi("ለውጦችን አስቀምጥ")}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFullNameAm(currentAccount.fullNameAm ?? '');
+                      setPhone(currentAccount.phone ?? '');
+                      setOccupationAm(currentAccount.occupationAm ?? '');
+                      setPersonalPlan(currentAccount.personalPlan ?? '');
+                      setProfileErrorMsg('');
+                      setIsEditingProfile(false);
+                    }}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                    <span>{translateUi("ይቅር")}</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-primary-hover transition-colors cursor-pointer shrink-0"
+                  >
+                    <Save className="h-4 w-4" />
+                    <span>{translateUi("መረጃውን አስቀምጥ")}</span>
+                  </button>
+                </div>
               </div>
             </form>
+            )}
           </section>
 
           {/* Change Own Password */}
-          <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-6 shadow-[var(--shadow-card)]">
+          <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-4 sm:p-6 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-4">
               <KeyRound className="h-5 w-5 text-brand-rose dark:text-brand-rose-light" />
               <div>
@@ -1089,7 +1184,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
           {isSupervisor && (
             <>
               {/* Docs Vault Password Management */}
-              <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-6 shadow-[var(--shadow-card)]">
+              <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-4 sm:p-6 shadow-[var(--shadow-card)]">
                 <div className="flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-4">
                   <Lock className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
                   <div>
@@ -1224,7 +1319,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               </section>
 
               {/* Supervisor Account & Password Management */}
-              <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-6 shadow-[var(--shadow-card)] space-y-4">
+              <section className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-4 sm:p-6 shadow-[var(--shadow-card)] space-y-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                   <div className="flex items-center gap-2.5">
                     <Users className="h-5 w-5 text-brand-primary dark:text-brand-primary-light" />
@@ -1295,7 +1390,76 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   </select>
                 </div>
 
-                <div className="overflow-x-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800">
+                <div className="space-y-2.5 sm:hidden">
+                  {filteredManagedAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40 p-3.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-ink-light dark:text-ink-dark break-words">
+                            {acc.fullNameAm}
+                          </p>
+                          {acc.phone && acc.phone !== '-' && (
+                            <p className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                              {acc.phone}
+                            </p>
+                          )}
+                        </div>
+                        <span
+                          className={`font-semibold text-xs ${
+                            acc.hasPassword
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-amber-700 dark:text-amber-400"
+                          }`}
+                        >
+                          {acc.hasPassword
+                            ? translateUi("✓ ተዘጋጅቷል")
+                            : translateUi("ያልተዘጋጀ")}
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                        {getHibretRoleLabelAm(
+                          acc.role,
+                          acc.sectorId,
+                          acc.committeeId,
+                          acc.familyId
+                        )}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditManaged(acc)}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Edit3 className="h-3 w-3 text-brand-primary" />
+                          <span>{translateUi("አስተካክል / የይለፍ ቃል ስጥ")}</span>
+                        </button>
+                        {acc.id !== currentAccount.id &&
+                          acc.id !== 'acc-chair' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void deleteManagedAccount(acc.id).then(
+                                  (r) => {
+                                    if (!r.ok && r.error) {
+                                      setAccMgmtErr(r.error);
+                                    }
+                                  }
+                                )
+                              }
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 px-3 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                              aria-label={translateUi("መለያውን ሰርዝ")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 sm:block">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                       <tr>
@@ -1544,7 +1708,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       {/* Create Managed Account Modal */}
       {createAccOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setCreateAccOpen(false)}
@@ -1664,7 +1828,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("ስልክ ቁጥር (አማራጭ)")}
@@ -1691,8 +1855,8 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block min-w-0 flex-1 text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("የግል የይለፍ ቃል (ለዚህ ሰው ብቻ — ቢያንስ 4 ቁምፊ)")}
                   </label>
                   <button
@@ -1745,7 +1909,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       {/* Edit Managed Account & Assign/Reset Individual Password Modal */}
       {editingAcc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setEditingAcc(null)}
@@ -1849,7 +2013,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("ስልክ ቁጥር")}
@@ -1875,8 +2039,8 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block min-w-0 flex-1 text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("አዲስ የግል የይለፍ ቃል (ባዶ ከሆነ ነባሩ አይቀየርም)")}
                   </label>
                   <button
@@ -1942,7 +2106,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       {/* Live Camera Modal */}
       {cameraOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={closeCamera}
@@ -2007,3 +2171,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
     </div>
   );
 };
+
+
+
+

@@ -25,3 +25,4 @@ tmp_*.js
 t[0-9]*.cjs
 tfix_*.cjs
 .vercel
+.env*

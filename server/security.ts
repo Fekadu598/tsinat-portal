@@ -8,6 +8,19 @@ export function hashPassword(plain: string): string {
   return `scrypt$${salt}$${derived}`;
 }
 
+// Env passcodes are applied on every store load so that a password saved in the
+// database never silently overrides an authoritative server passcode. Cache the
+// scrypt result per passcode to keep Postgres/serverless requests fast.
+const passcodeHashCache = new Map<string, string>();
+export function hashPasscodeCached(plain: string): string {
+  const cached = passcodeHashCache.get(plain);
+  if (cached) return cached;
+  const hashed = hashPassword(plain);
+  if (passcodeHashCache.size >= 64) passcodeHashCache.clear();
+  passcodeHashCache.set(plain, hashed);
+  return hashed;
+}
+
 export function verifyPassword(plain: string, storedHash: string): boolean {
   if (!plain || !storedHash) return false;
   const parts = storedHash.split('$');

@@ -85,7 +85,7 @@ export const FeedbackToast: React.FC = () => {
               onClick={() =>
                 setToasts((prev) => prev.filter((item) => item.id !== toast.id))
               }
-              className="rounded-md p-1 opacity-70 transition-opacity hover:opacity-100 cursor-pointer"
+              className="tap-target -mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md opacity-70 transition-opacity hover:opacity-100 cursor-pointer"
               aria-label={translateUi("ማሳወቂያውን ዝጋ")}
             >
               <X className="h-4 w-4" />

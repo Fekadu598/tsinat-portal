@@ -582,7 +582,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 dark:border-slate-800 pt-3">
           <div
-            className="inline-flex flex-wrap gap-1.5"
+            className="flex flex-wrap gap-1.5"
             role="tablist"
             aria-label={translateUi("የሰነድ ምድብ ማጣሪያ")}
           >
@@ -658,7 +658,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                     <span className="font-mono-tabular">{doc.date}</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {doc.isPublic && (
                       <span className="inline-flex items-center gap-1 rounded bg-brand-primary-soft dark:bg-brand-primary/25 px-2 py-0.5 text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light">
                         <Globe className="h-3 w-3" />
@@ -792,9 +792,9 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
             className="w-full max-w-lg overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
           >
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-brand-primary dark:text-brand-primary-light" />
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:px-5 sm:py-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <FileText className="h-4 w-4 shrink-0 text-brand-primary dark:text-brand-primary-light" />
                 <h3 className="font-display text-base font-bold text-ink-light dark:text-ink-dark">
                   {translateUi("አዲስ ሰነድ ወደ ዋና ሕብረት መጫኛ")}
                 </h3>

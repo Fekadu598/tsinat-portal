@@ -11,11 +11,13 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "verify:i18n": "tsx src/i18n/verifyParity.ts",
-    "audit:i18n": "tsx src/i18n/auditI18n.ts"
+    "audit:i18n": "tsx src/i18n/auditI18n.ts",
+    "import:workbook": "tsx scripts/importWorkbook.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@vercel/postgres": "^0.10.0",
     "@vitejs/plugin-react": "^6.1.1",
     "compression": "^1.8.2",
     "dotenv": "^17.2.3",

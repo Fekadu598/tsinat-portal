@@ -2,7 +2,7 @@ import type {
   LoginTargetKey,
   LoginTargetType,
 } from '../src/types/index.ts';
-import { hashPassword } from './security.ts';
+import { hashPasscodeCached } from './security.ts';
 import type {
   CoordinatorSectorId,
   FamilyId,
@@ -216,7 +216,7 @@ export function buildLoginTargetAccount(
   const passcode = process.env[target.passcodeEnv]?.trim();
   return {
     ...target.seed,
-    passwordHash: passcode ? hashPassword(passcode) : '',
+    passwordHash: passcode ? hashPasscodeCached(passcode) : '',
   };
 }
 

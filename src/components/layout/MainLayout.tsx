@@ -217,7 +217,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`tap-target flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`tap-target flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-3 text-[13px] font-semibold transition-colors cursor-pointer ${
                   active
                     ? "bg-brand-primary text-white shadow-[var(--shadow-soft)]"
                     : "text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-ink-light dark:hover:text-ink-dark"
@@ -333,8 +333,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-72">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-surface-card-light/95 dark:bg-surface-card-dark/95 backdrop-blur-xs px-4 sm:px-6 lg:px-8 no-print">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-surface-card-light/95 dark:bg-surface-card-dark/95 backdrop-blur-xs px-3 py-2 sm:h-16 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-0 lg:px-8 no-print">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -355,11 +355,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               </button>
             )}
             <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2.5">
-              <span className="font-display text-sm font-bold text-ink-light dark:text-ink-dark truncate sm:text-base">
+              <span className="line-clamp-2 font-display text-xs font-bold text-ink-light dark:text-ink-dark sm:truncate sm:text-sm lg:text-base">
                 {currentNav ? translateUi(currentNav.labelAm) : translateUi('የጋራ ገጽ')}
               </span>
               {currentAccount && (
-                <span className="inline-flex max-w-[62vw] sm:max-w-[220px] items-center gap-1.5 rounded-full border border-brand-primary/20 bg-brand-primary-soft dark:bg-brand-primary/15 dark:border-brand-primary/30 px-2 py-0.5 text-[10px] font-semibold text-brand-primary dark:text-brand-primary-light sm:px-2.5 sm:py-1 sm:text-[11px]">
+                <span className="hidden max-w-[220px] sm:inline-flex items-center gap-1.5 rounded-full border border-brand-primary/20 bg-brand-primary-soft dark:bg-brand-primary/15 dark:border-brand-primary/30 px-2.5 py-1 text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                   <span className="truncate">{translateUi(roleLabelAm)}</span>
                 </span>
@@ -367,7 +367,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <div className="hidden md:block">
               <LanguageSwitcher compact />
             </div>
@@ -431,7 +431,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-16 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-4 pb-16 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
         </main>
       </div>

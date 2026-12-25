@@ -1,6 +1,11 @@
 import { Router } from 'express';
-import fs from 'fs';
-import { HIBRET_FAMILIES_META } from '../../src/data/hibretSeedData.ts';
+const HIBRET_FAMILIES_META: Array<{id:number; nameAm:string; meetingDayAm:string; meetingTimeAm:string}> = [
+  { id: 1, nameAm: 'ህዳሴ ቤተሰብ', meetingDayAm: 'ማክሰኞ', meetingTimeAm: '10:00' },
+  { id: 2, nameAm: 'ብርሃን ቤተሰብ', meetingDayAm: 'ረቡዕ', meetingTimeAm: '10:00' },
+  { id: 3, nameAm: 'አብርሆት ቤተሰብ', meetingDayAm: 'ሐሙስ', meetingTimeAm: '10:00' },
+  { id: 4, nameAm: 'በኩር ልጅ ቤተሰብ', meetingDayAm: 'አርብ', meetingTimeAm: '10:00' },
+];
+import { findLoginTargetByAccountId } from '../authTargets.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { requireAuth, requireSupervisor } from '../middleware.ts';
 import { deriveForm4Payment } from '../seed.ts';
@@ -10,7 +15,7 @@ import {
   sanitizeAccount,
   verifyPassword,
 } from '../security.ts';
-import { loadDatabase, mutateDatabase, resolveSafeUploadPath } from '../store.ts';
+import { deletePortalFile, ensureStoreReady, mutateDatabase } from '../store.ts';
 import type {
   CallAnnouncement,
   CommitteeMemberEntry,
@@ -93,10 +98,10 @@ function isValidFormKey(key: string): key is FormKey {
 // ============================================================================
 // Role-Scoped Workspace Hydration (Strict Visibility Barriers)
 // ============================================================================
-portalRoutes.get('/workspace', requireAuth, (req: AuthenticatedRequest, res) => {
+portalRoutes.get('/workspace', requireAuth, async (req: AuthenticatedRequest, res) => {
   const acc = req.account!;
   try {
-    const db: PortalDatabase = loadDatabase();
+    const db: PortalDatabase = await ensureStoreReady();
     const supervisor = isSupervisorRole(acc);
 
     const accounts = supervisor
@@ -453,6 +458,16 @@ portalRoutes.patch(
       return;
     }
 
+    if (nextPassword) {
+      const managedTarget = findLoginTargetByAccountId(id);
+      if (managedTarget && process.env[managedTarget.passcodeEnv]?.trim()) {
+        res.status(409).json({
+          error: 'ይህ የይለፍ ቃል በአገልጋዩ .env ቅንብር የተያዘ ስለሆነ ከዚያ ይቀየራል።',
+        });
+        return;
+      }
+    }
+
     const result = await mutateDatabase((db) => {
       const target = db.accounts.find((a) => a.id === id);
       if (!target) {
@@ -553,6 +568,7 @@ portalRoutes.delete(
       if (idx === -1) return { ok: false as const };
       const [removed] = db.accounts.splice(idx, 1);
       const deletedFileStoredNames: string[] = [];
+      const deletedFileIds: string[] = [];
       const avatarUrl = typeof removed?.avatarUrl === 'string' ? removed.avatarUrl : '';
       if (avatarUrl && avatarUrl.startsWith('/api/files/')) {
         const oldFileId = avatarUrl.split('/').pop() || '';
@@ -567,21 +583,23 @@ portalRoutes.delete(
           if (fIdx !== -1) {
             const [meta] = db.files.splice(fIdx, 1);
             deletedFileStoredNames.push(meta.storedName);
+            deletedFileIds.push(oldFileId);
           }
         }
       }
-      return { ok: true as const, deletedFileStoredNames };
+      return { ok: true as const, deletedFileStoredNames, deletedFileIds };
     });
     if (!result.ok) {
       res.status(404).json({ error: 'መለያው አልተገኘም።' });
       return;
     }
-    for (const storedName of result.deletedFileStoredNames || []) {
-      const targetPath = resolveSafeUploadPath(storedName);
-      if (targetPath && fs.existsSync(targetPath)) {
-        try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
-      }
-    }
+    await Promise.all(
+      result.deletedFileIds.map((id, idx) =>
+        deletePortalFile(id, result.deletedFileStoredNames[idx]).catch((err) =>
+          console.warn('[portal] failed to delete account avatar blob', err)
+        )
+      )
+    );
     res.json({ ok: true });
   }
 );
@@ -942,6 +960,7 @@ portalRoutes.delete(
       const fileUrl = typeof target.fileUrl === 'string' ? target.fileUrl : '';
       const fileId = fileUrl.startsWith('/api/files/') ? fileUrl.split('/').pop() || '' : '';
       const deletedFileStoredNames: string[] = [];
+      const deletedFileIds: string[] = [];
       if (fileId) {
         const stillReferenced =
           db.documents.some((d) => d.fileUrl === fileUrl) ||
@@ -954,22 +973,24 @@ portalRoutes.delete(
           if (fileIdx !== -1) {
             const [meta] = db.files.splice(fileIdx, 1);
             deletedFileStoredNames.push(meta.storedName);
+            deletedFileIds.push(fileId);
           }
         }
       }
 
-      return { ok: true as const, deletedFileStoredNames };
+      return { ok: true as const, deletedFileStoredNames, deletedFileIds };
     });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    for (const storedName of result.deletedFileStoredNames || []) {
-      const targetPath = resolveSafeUploadPath(storedName);
-      if (targetPath && fs.existsSync(targetPath)) {
-        try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
-      }
-    }
+    await Promise.all(
+      result.deletedFileIds.map((id, idx) =>
+        deletePortalFile(id, result.deletedFileStoredNames[idx]).catch((err) =>
+          console.warn('[portal] failed to delete document blob', err)
+        )
+      )
+    );
     res.json({ ok: true });
   }
 );
@@ -1612,7 +1633,7 @@ function canReviewFamilyMinutes(acc: ServerAccountRecord){
 }
 
 function canUploadFamilyMinutes(acc: ServerAccountRecord, familyId: number){
-  return acc.role === 'FAMILY_CHAIR' && acc.familyId === familyId;
+  return canManageFamily(acc, familyId as FamilyId);
 }
 
 // ============================================================================
@@ -1663,7 +1684,7 @@ portalRoutes.post(
       return;
     }
 
-    const db = loadDatabase();
+    const db = await ensureStoreReady();
     const fileMeta = (db.files || []).find((f) => f.id === fileId);
     if (!fileMeta) {
       res.status(400).json({ error: 'የተጫነው ፋይል አልተገኘም።' });
@@ -1730,21 +1751,21 @@ portalRoutes.patch(
     const familyId = Number(req.params.familyId);
     const id = String(req.params.id || '');
     if (![1,2,3,4].includes(familyId)) {
-      res.status(400).json({ error: 'ቤተሰብ ትክክል አይደለም።' });
+      res.status(400).json({ error: 'የቤተሰብ መለያ ትክክል አይደለም።' });
       return;
     }
     if (!canReviewFamilyMinutes(acc)) {
-      res.status(403).json({ error: 'ይህን መዝገብ ለመገምገም/ለመቆለፍ ፈቃድ የለዎትም።' });
+      res.status(403).json({ error: 'ይህን ቃለ-ጉባኤ ለመገምገም/ለመቆለፍ ፈቃድ የለዎትም።' });
       return;
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
     const secure = body.secure === true;
     if (!secure) {
-      res.status(400).json({ error: 'የተጠበቀ መዝገብ መልሶ መፍታት አይቻልም።' });
+      res.status(400).json({ error: 'የማረጋገጫ ቃለ-ጉባኤ ለመቆለፍ ብቻ ይደገፋል።' });
       return;
     }
     try {
-      let updated: any = null;
+      let updated = null;
       await mutateDatabase((db) => {
         if (!db.familyMeetingMinutes) db.familyMeetingMinutes = [];
         const rec = db.familyMeetingMinutes.find((m) => m.id === id && m.familyId === familyId);
@@ -1760,12 +1781,64 @@ portalRoutes.patch(
       });
       res.json({ record: updated });
     } catch (err: any) {
-      if (err?.message === 'NOT_FOUND') return res.status(404).json({ error: 'መዝገቡ አልተገኘም።' });
-      if (err?.message === 'ALREADY_SECURED') return res.status(409).json({ error: 'መዝገቡ ቀድሞ ተጠብቋል።' });
-      return res.status(500).json({ error: 'መዝገቡን ማጽደቅ አልተቻለም።' });
+      if (err?.message === 'NOT_FOUND') return res.status(404).json({ error: 'ቃለ-ጉባኤ አልተገኘም።' });
+      if (err?.message === 'ALREADY_SECURED') return res.status(409).json({ error: 'ቃለ-ጉባኤ ቀድሞውኑ ተቆልፏል።' });
+      return res.status(500).json({ error: 'ቃለ-ጉባኤን ማዘመን አልተቻለም።' });
     }
   }
 );
+
+portalRoutes.delete(
+  '/families/:familyId/meeting-minutes/:id',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    const acc = req.account!;
+    const familyId = Number(req.params.familyId);
+    const id = String(req.params.id || '');
+    if (![1,2,3,4].includes(familyId) || !canUploadFamilyMinutes(acc, familyId)) {
+      res.status(403).json({ error: 'የዚህን የቤተሰብ ውይይት ለመሰረዝ ፈቃድ የለዎትም።' });
+      return;
+    }
+    try {
+      let deletedFileUrl = '';
+      await mutateDatabase((db) => {
+        if (!db.familyMeetingMinutes) db.familyMeetingMinutes = [];
+        const idx = db.familyMeetingMinutes.findIndex((m) => m.id === id && m.familyId === familyId);
+        if (idx < 0) throw new Error('NOT_FOUND');
+        const rec = db.familyMeetingMinutes[idx];
+        deletedFileUrl = rec.fileUrl || '';
+        db.familyMeetingMinutes.splice(idx, 1);
+      });
+
+      // best-effort cleanup of the uploaded file blob if no other record references it
+      if (deletedFileUrl && deletedFileUrl.startsWith('/api/files/')) {
+        const fileId = deletedFileUrl.replace('/api/files/', '').trim();
+        try {
+          const latest = await ensureStoreReady();
+          const stillUsed =
+            latest.documents.some((d) => d.fileUrl === deletedFileUrl) ||
+            latest.newsPosts.some((p) => p.imageUrl === deletedFileUrl) ||
+            (latest.familyMeetingMinutes || []).some((m) => m.fileUrl === deletedFileUrl) ||
+            latest.experienceMedia.some((m) => m.url === deletedFileUrl) ||
+            latest.accounts.some((a) => a.avatarUrl === deletedFileUrl);
+          if (!stillUsed && fileId) {
+            const meta = latest.files.find((f) => f.id === fileId);
+            await deletePortalFile(fileId, meta?.storedName);
+            await mutateDatabase((db) => { db.files = db.files.filter((f) => f.id !== fileId); });
+          }
+        } catch (e) {
+          console.warn('[portal] minute file cleanup failed', e);
+        }
+      }
+
+      res.json({ ok: true });
+    } catch (err: any) {
+      if (err?.message === 'NOT_FOUND') return res.status(404).json({ error: 'ቃለ-ጉባኤ አልተገኘም።' });
+      return res.status(500).json({ error: 'ቃለ-ጉባኤን መሰረዝ አልተቻለም።' });
+    }
+  }
+);
+
 // ============================================================================
 // Families (Members & Activities — Strictly Isolated Per Family)
 // ============================================================================

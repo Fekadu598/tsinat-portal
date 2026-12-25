@@ -26,7 +26,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-[var(--radius-control)] border border-brand-gold/40 bg-brand-accent px-3.5 py-2 text-xs font-semibold text-white shadow-lg"
+      className="fixed inset-x-3 bottom-4 z-50 flex max-w-md items-center gap-2 rounded-[var(--radius-control)] border border-brand-gold/40 bg-brand-accent px-3.5 py-2 text-xs font-semibold text-white shadow-lg sm:inset-x-auto sm:left-4"
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0" />
       <span>{translateUi("ከመስመር ውጭ ሁኔታ — በመሣሪያዎ የተቀመጠ መረጃ ጥቅም ላይ ውሏል።")}</span>

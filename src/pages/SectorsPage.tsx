@@ -779,7 +779,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                     <p className="text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark whitespace-pre-line">
                       {n.contentAm}
                     </p>
-                    <div className="flex items-center justify-between text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
                       <span>
                         {translateUi("አቅራቢ፦")} {n.authorName} · {n.createdAt}
                       </span>
@@ -869,7 +869,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       key={doc.id}
                       className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark p-3.5 space-y-2"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
                           {doc.docCode} · {doc.date}
                         </span>
@@ -940,7 +940,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               className="w-full max-w-md overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
             >
               <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                   {withYePrefix(activeCommitteeMeta.nameAm)} {translateUi("ዘገባ / ማስታወሻ")}
                 </h3>
@@ -1012,7 +1012,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               className="w-full max-w-md overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
             >
               <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                   {translateUi("የዜና ረቂቅ ለዋና ሰብሳቢ መላኪያ")}
                 </h3>
@@ -1115,7 +1115,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               className="w-full max-w-md overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
             >
               <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
                 <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                   {withYePrefix(activeCommitteeMeta.nameAm)} {translateUi("ሰነድ መጫኛ")}
                 </h3>
@@ -1129,7 +1129,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 </button>
               </div>
               <form onSubmit={handleAddDocSubmit} className="p-5 space-y-3.5">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                       {translateUi("የሰነድ ኮድ")}
@@ -1203,7 +1203,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   />
                 </label>
                 {docFileName && (
-                  <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
                     <span className="min-w-0 truncate text-[11px] text-ink-muted-light dark:text-ink-muted-dark">{docFileName}</span>
                     <button
                       type="button"
@@ -1218,7 +1218,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 )}
               </div>
                   {docFileName && !uploadingFile && (
-                    <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
                       <span className="min-w-0 truncate text-[11px] text-ink-muted-light dark:text-ink-muted-dark">{docFileName}</span>
                       <button
                         type="button"
@@ -1553,7 +1553,52 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">{translateUi("የተጠበቁ")} {minutes.filter((m:any)=>m.isSecured||m.status==='secured').length}/{minutes.length || 0}</span>
             </div>
-            <div className="overflow-x-auto">
+            <div className="space-y-2.5 md:hidden">
+              {minutes.length === 0 ? (
+                <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 px-4 py-6 text-center text-xs text-slate-400">
+                  {translateUi("ገና የተመዘገበ የቤተሰብ ውይይት የለም።")}
+                </div>
+              ) : (
+                minutes.map((m: any) => {
+                  const locked = m.isSecured || m.status === 'secured';
+                  return (
+                    <div
+                      key={m.id}
+                      className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40 p-3.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-medium text-xs text-ink-light dark:text-ink-dark">
+                            {familyName(m.familyId)} <span className="font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">#{m.slot}</span>
+                          </p>
+                          <p className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">{m.meetingDate}</p>
+                        </div>
+                        <span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>
+                          {locked ? translateUi("የተጠበቀ") : translateUi("የተመዘገበ")}
+                        </span>
+                      </div>
+                      <div className="text-xs">
+                        <p className="font-medium text-ink-light dark:text-ink-dark break-words">{m.discussionTopic}</p>
+                        <p className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <a href={m.fileUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary-soft dark:hover:bg-slate-800">
+                          {translateUi("ክፈት")}
+                        </a>
+                        {canReview && !locked ? (
+                          <button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">
+                            {translateUi("ገምግም እና ቆልፍ")}
+                          </button>
+                        ) : locked ? (
+                          <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="min-w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900/60 text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">{translateUi("ቤተሰብ")}</th><th className="px-3 py-2">{translateUi("ውይይት")}</th><th className="px-3 py-2">{translateUi("ቀን")}</th><th className="px-3 py-2">{translateUi("ርዕስ")}</th><th className="px-3 py-2">{translateUi("ሁኔታ")}</th><th className="px-3 py-2">{translateUi("ፋይል")}</th><th className="px-3 py-2">{translateUi("እርምጃ")}</th></tr></thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1699,8 +1744,62 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               )}
             </div>
 
-            {/* Member-by-Member Payment Table */}
-            <div className="max-h-[65vh] overflow-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800">
+            {/* Member-by-Member Payment Table (desktop) / Cards (mobile) */}
+            <div className="space-y-2.5 md:hidden">
+              {filteredFinanceMembers.length === 0 ? (
+                <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 px-4 py-8 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                  {translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ የክፍያ መረጃ የለም።")}
+                </div>
+              ) : (
+                <>
+                  {filteredFinanceMembers.map((m, idx) => {
+                    const famName =
+                      HIBRET_FAMILIES_META.find(
+                        (f) => f.id === Number(m.familyId)
+                      )?.nameAm ?? '-';
+                    return (
+                      <div
+                        key={m.id}
+                        className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40 p-3.5 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                              #{idx + 1}
+                            </span>
+                            <p className="font-semibold text-sm text-ink-light dark:text-ink-dark break-words">
+                              {m.nameAm}
+                            </p>
+                          </div>
+                          <span className="font-mono-tabular shrink-0 text-sm font-bold text-brand-primary dark:text-brand-primary-light">
+                            {formatBirr(Number(m.monthlyContributionBirr) || 0)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                          <span>{translateUi("ቤተሰብ")}: {famName}</span>
+                          <span>{translateUi("ስልክ ቁጥር")}: {m.phone || '-'}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-brand-primary/20 bg-brand-primary-soft/50 dark:bg-brand-primary/10 px-3.5 py-3 text-xs font-bold">
+                    <span>
+                      {financeFamilyFilter === 'ALL'
+                        ? `ጠቅላላ ድምር (${filteredFinanceMembers.length} አባላት)`
+                        : `${withYePrefix(
+                            HIBRET_FAMILIES_META.find(
+                              (f) => f.id === financeFamilyFilter
+                            )?.nameAm ?? ''
+                          )} ድምር (${filteredFinanceMembers.length} አባላት)`}
+                    </span>
+                    <span className="font-mono-tabular text-brand-primary dark:text-brand-primary-light">
+                      {formatBirr(filteredFinanceSubtotal)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="hidden max-h-[65vh] overflow-x-auto overflow-y-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 md:block">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                   <tr>
@@ -1946,7 +2045,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark whitespace-pre-line">
                   {n.contentAm}
                 </p>
-                <div className="flex items-center justify-between text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
                   <span>
                     {n.authorName} · {n.createdAt}
                   </span>
@@ -2282,7 +2381,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="w-full max-w-md overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
           >
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                 {translateUi("አዲስ የዘርፍ ተግባር መመዝገቢያ")}
               </h3>
@@ -2365,7 +2464,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="w-full max-w-md overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
           >
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                 {withYePrefix(activeSectorMeta.committeeNameAm)} {translateUi("ማስታወሻ")}
               </h3>
@@ -2437,7 +2536,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="w-full max-w-md overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
           >
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                 {withYePrefix(activeSectorMeta.nameAm)} {translateUi("ሰነድ መጫኛ")}
               </h3>
@@ -2452,7 +2551,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             </div>
 
             <form onSubmit={handleAddDocSubmit} className="p-5 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("የሰነድ ኮድ")}
@@ -2556,7 +2655,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
             className="w-full max-w-lg overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl"
           >
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
               <h3 className="font-display text-sm font-bold text-ink-light dark:text-ink-dark">
                 {editingCommittee ? translateUi("የኮሚቴ መረጃ ማስተካከያ") : translateUi("አዲስ ኮሚቴ መመዝገቢያ")}
               </h3>

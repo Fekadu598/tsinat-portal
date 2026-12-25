@@ -178,12 +178,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark shadow-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark shadow-2xl"
         style={{ lineHeight: 1.65 }}
       >
         <div className="h-1.5 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
 
-        <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+        <div className="shrink-0 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <img
@@ -223,7 +223,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         </div>
 
-        <div className="p-5 sm:p-6 max-h-[78vh] overflow-y-auto">
+        <div className="min-h-0 flex-1 p-5 sm:p-6 max-h-[78vh] overflow-y-auto">
           {!hasChairpersonPassword ? (
             <form onSubmit={handleBootstrapChair} className="space-y-4">
               <div className="rounded-[var(--radius-control)] border border-brand-primary/20 bg-brand-primary-soft/60 dark:bg-brand-primary/10 px-3.5 py-3 text-sm font-medium text-brand-primary dark:text-brand-primary-light">

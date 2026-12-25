@@ -316,7 +316,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-1"
+            className="flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-1"
             role="tablist"
           >
             {TYPE_FILTERS.map((t) => (
@@ -338,7 +338,7 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
           </div>
 
           <div
-            className="inline-flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-1"
+            className="flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-1"
             role="tablist"
           >
             {CATEGORIES.map((cat) => (
@@ -423,11 +423,11 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 px-4 py-2.5 text-xs">
-                <span className="truncate text-ink-muted-light dark:text-ink-muted-dark max-w-[190px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 px-4 py-2.5 text-xs">
+                <span className="min-w-0 flex-1 text-ink-muted-light dark:text-ink-muted-dark">
                   {item.authorName}
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {isSupervisor && (
                     <button
                       type="button"
@@ -585,9 +585,9 @@ export const ExperiencePage: React.FC<ExperiencePageProps> = ({
                 <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                   {translateUi("ፎቶ ወይም ቪዲዮ ከመሣሪያዎ ይምረጡ")}
                 </label>
-                <label className="flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-slate-300 dark:border-slate-700 px-3 py-3 text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
-                  <Upload className="h-4 w-4 text-brand-primary" />
-                  <span>{fileName || 'የምስል ወይም የቪዲዮ ፋይል ምረጥ'}</span>
+                <label className="flex min-w-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-slate-300 dark:border-slate-700 px-3 py-3 text-center text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
+                  <Upload className="h-4 w-4 shrink-0 text-brand-primary" />
+                  <span className="min-w-0 break-all">{fileName || 'የምስል ወይም የቪዲዮ ፋይል ምረጥ'}</span>
                   <input
                     type="file"
                     accept="image/*,video/*"

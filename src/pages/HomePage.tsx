@@ -389,7 +389,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark px-5 py-3.5 shadow-[var(--shadow-card)]">
           <div className="flex flex-wrap items-center gap-2">
             {isSupervisor && (
-              <div className="inline-flex rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark p-1 text-xs">
+              <div className="flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-surface-dark p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => setSupervisorViewMode('PUBLIC')}
@@ -470,7 +470,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
 
         <div
-          className="inline-flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-1"
+          className="flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-1"
           role="tablist"
         >
           {NEWS_CATEGORIES.map((cat) => (
@@ -576,11 +576,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 px-5 py-3 text-xs">
-                  <span className="truncate text-ink-muted-light dark:text-ink-muted-dark max-w-[140px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 px-4 py-3 text-xs sm:px-5">
+                  <span className="min-w-0 flex-1 text-ink-muted-light dark:text-ink-muted-dark">
                     {post.authorName}
                   </span>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     {isSupervisor && (
                       <>
                         <button
@@ -631,8 +631,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative w-full sm:w-64">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
@@ -681,8 +681,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="flex flex-col justify-between rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-[var(--shadow-card)] space-y-3"
               >
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono-tabular font-bold text-brand-primary dark:text-brand-primary-light">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 font-mono-tabular font-bold text-brand-primary dark:text-brand-primary-light">
                       {doc.docCode} · {doc.category}
                     </span>
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
@@ -810,7 +810,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
 
                 {isSupervisor && (
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                     <button
                       type="button"
                       onClick={() =>
@@ -1107,7 +1107,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("የጥሪው ዓይነት")}
@@ -1133,7 +1133,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">
                     {translateUi("ሰዓት")}

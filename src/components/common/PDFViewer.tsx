@@ -141,7 +141,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
         className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark text-ink-light dark:text-ink-dark shadow-2xl"
       >
         <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose shrink-0" />
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+        <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted-light dark:text-ink-muted-dark">
               <span className="font-mono-tabular font-semibold text-brand-primary dark:text-brand-primary-light">
@@ -209,7 +209,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
           <span className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
             {translateUi("ወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽሕፈት ቤት · «ጽናት ሕብረት» የሰነድ ማህደር")}
           </span>

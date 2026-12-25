@@ -9,10 +9,10 @@ import type {
 } from '../types';
 
 export const HIBRET_FAMILIES_META: HibretFamilyMeta[] = [
-  { id: 1, nameAm: 'ሕዳሴ ቤተሰብ', chairpersonAm: '', chairpersonPhone: '', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
-  { id: 2, nameAm: 'ብርሃን ቤተሰብ', chairpersonAm: '', chairpersonPhone: '', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
-  { id: 3, nameAm: 'አብርሆት ቤተሰብ', chairpersonAm: '', chairpersonPhone: '', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
-  { id: 4, nameAm: 'የበኩር ልጅ ቤተሰብ', chairpersonAm: '', chairpersonPhone: '', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
+  { id: 1, nameAm: 'ሕዳሴ ቤተሰብ', chairpersonAm: 'አየኋት ተስፋዬ ሰውአገኘው', chairpersonPhone: '+251-962775415', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
+  { id: 2, nameAm: 'ብርሃን ቤተሰብ', chairpersonAm: 'ጌትነት ጉዲሳ ጎንፋ', chairpersonPhone: '+251-952478899', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
+  { id: 3, nameAm: 'አብርሆት ቤተሰብ', chairpersonAm: 'ብርሃን አዲስ ቢተው', chairpersonPhone: '+251-911050363', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
+  { id: 4, nameAm: 'የበኩር ልጅ ቤተሰብ', chairpersonAm: 'ላቀው ሙሉጌታ ኪ/ማርያም', chairpersonPhone: '+251-913192495', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
 ];
 
 export const HIBRET_SECTORS_META: HibretSectorMeta[] = [

@@ -1,12 +1,9 @@
-import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
+﻿import crypto from 'crypto';
 import { Router } from 'express';
-import { UPLOADS_DIR } from '../config.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { attachOptionalAuth, requireAuth } from '../middleware.ts';
 import { isSupervisorRole } from '../security.ts';
-import { loadDatabase, mutateDatabase, resolveSafeUploadPath } from '../store.ts';
+import { ensureStoreReady, getPortalFileBuffer, mutateDatabase, savePortalFile } from '../store.ts';
 import type { UploadedFileMeta } from '../types.ts';
 
 function sectorToCommittee(sectorId?: string): string | undefined {
@@ -44,6 +41,26 @@ function detectMimeFromBuffer(buffer: Buffer): string | null {
 }
 
 fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const isFamilyUpload = req.query.familyUpload === '1';
+  if (isFamilyUpload && Buffer.isBuffer(req.body)) {
+    const originalName = decodeURIComponent(String(req.header('x-upload-file-name') || 'upload').slice(0, 500)).replace(/[\\/]/g, '_').slice(0, 120);
+    const mimeType = String(req.header('x-upload-mime-type') || 'application/octet-stream').toLowerCase().slice(0, 120);
+    const buffer = req.body as Buffer;
+    if (!buffer.length) return res.status(400).json({ error: 'Empty file.' });
+    const fileId = `file_${crypto.randomUUID()}`;
+    const ext = originalName.match(/\.[A-Za-z0-9]{1,12}$/)?.[0] || '.bin';
+    const storedName = `${fileId}${ext.toLowerCase()}`;
+    try {
+      const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+      const meta: UploadedFileMeta = { id: fileId, originalName, storedName, mimeType, sizeBytes: buffer.length, uploadedById: req.account!.id, uploadedAt: new Date().toISOString() };
+      await savePortalFile(meta, buffer);
+      await mutateDatabase((db) => { db.files.push(meta); });
+      return res.status(201).json({ id: fileId, url: `/api/files/${fileId}`, fileName: originalName, mimeType, sizeBytes: buffer.length, sha256 });
+    } catch (err) {
+      console.error('family file upload failed', err);
+      return res.status(500).json({ error: 'Failed to upload file.' });
+    }
+  }
   const body = (req.body ?? {}) as {
     fileName?: unknown;
     mimeType?: unknown;
@@ -52,7 +69,7 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 
   const originalName =
     typeof body.fileName === 'string' && body.fileName.trim()
-      ? path.basename(body.fileName.trim()).slice(0, 120)
+      ? String(body.fileName).trim().replace(/[\\/]/g, '_').slice(0, 120)
       : 'document.pdf';
   const rawMime =
     typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
@@ -63,7 +80,7 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   if (rawBase64.startsWith('data:')) {
     const match = /^data:([^;,]+);base64,(.*)$/s.exec(rawBase64);
     if (!match) {
-      res.status(400).json({ error: 'የተላከው ፋይል ቅርጸት ትክክል አይደለም።' });
+      res.status(400).json({ error: 'Invalid file data.' });
       return;
     }
     detectedMime = match[1].toLowerCase();
@@ -72,9 +89,7 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 
   const ext = ALLOWED_MIME_EXTENSIONS[detectedMime];
   if (!ext) {
-    res.status(400).json({
-      error: 'የሚፈቀዱት የፋይል ዓይነቶች PDF፣ PNG/JPEG/WEBP ምስል ወይም MP4/WEBM ቪዲዮ ናቸው።',
-    });
+    res.status(400).json({ error: 'Unsupported file type. Allowed: PDF, PNG/JPEG/WEBP, MP4/WEBM, TXT.' });
     return;
   }
 
@@ -82,37 +97,27 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     buffer = Buffer.from(rawBase64, 'base64');
   } catch {
-    res.status(400).json({ error: 'ፋይሉን ማንበብ አልተቻለም።' });
+    res.status(400).json({ error: 'Could not decode file.' });
     return;
   }
 
   const sniffed = detectMimeFromBuffer(buffer);
   if (detectedMime !== 'text/plain') {
     if (!sniffed || sniffed !== detectedMime) {
-      res.status(400).json({ error: 'የፋይሉ ይዘት ከተገለጸው ዓይነት ጋር አይዛመድም።' });
+      res.status(400).json({ error: 'File content does not match declared type.' });
       return;
     }
   }
 
   if (buffer.length === 0 || buffer.length > MAX_FILE_BYTES) {
-    res.status(400).json({
-      error: 'የፋይሉ መጠን ከ10 ሜጋባይት መብለጥ የለበትም።',
-    });
+    res.status(400).json({ error: 'File must be between 1 byte and 10 MB.' });
     return;
   }
 
   const fileId = `file_${crypto.randomUUID()}`;
   const storedName = `${fileId}${ext}`;
-  const targetPath = resolveSafeUploadPath(storedName);
-  if (!targetPath) {
-    res.status(400).json({ error: 'የፋይል ስም ትክክል አይደለም።' });
-    return;
-  }
 
   try {
-    await fs.promises.mkdir(UPLOADS_DIR, { recursive: true });
-    await fs.promises.writeFile(targetPath, buffer, { flag: 'wx' });
-
     const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
     const meta: UploadedFileMeta = {
       id: fileId,
@@ -124,6 +129,7 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       uploadedAt: new Date().toISOString(),
     };
 
+    await savePortalFile(meta, buffer);
     await mutateDatabase((db) => {
       db.files.push(meta);
     });
@@ -136,41 +142,31 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       sizeBytes: buffer.length,
       sha256,
     });
-  } catch {
-    res.status(500).json({ error: 'ፋይሉን በአገልጋዩ ላይ ማስቀመጥ አልተቻለም።' });
+  } catch (err) {
+    console.error('file upload failed', err);
+    res.status(500).json({ error: 'Failed to upload file.' });
   }
 });
 
-fileRoutes.get(
-  '/:id',
-  attachOptionalAuth,
-  (req: AuthenticatedRequest, res) => {
+fileRoutes.get('/:id', attachOptionalAuth, async (req: AuthenticatedRequest, res) => {
+  try {
     const fileId = String(req.params.id || '').trim();
-    const db = loadDatabase();
+    const db = await ensureStoreReady();
     const meta = db.files.find((f) => f.id === fileId);
     if (!meta) {
-      res.status(404).json({ error: 'ፋይሉ አልተገኘም።' });
+      res.status(404).json({ error: 'File not found.' });
       return;
     }
 
     const fileUrl = `/api/files/${fileId}`;
     const isReferencedByPublic =
-      db.documents.some(
-        (d) =>
-          d.fileUrl === fileUrl &&
-          d.status === 'APPROVED' &&
-          d.isPublic === true
-      ) ||
-      db.newsPosts.some(
-        (p) => p.imageUrl === fileUrl && p.publishedToPublic === true
-      );
+      db.documents.some((d) => d.fileUrl === fileUrl && d.status === 'APPROVED' && d.isPublic === true) ||
+      db.newsPosts.some((p) => p.imageUrl === fileUrl && p.publishedToPublic === true);
 
     if (!isReferencedByPublic) {
       const acc = req.account;
       if (!acc) {
-        res.status(401).json({
-          error: 'ይህን የውስጥ ፋይል ለማየት እባክዎ በመለያዎ ይግቡ።',
-        });
+        res.status(401).json({ error: 'Authentication required.' });
         return;
       }
 
@@ -178,28 +174,15 @@ fileRoutes.get(
         const matchingDocs = db.documents.filter((d) => d.fileUrl === fileUrl);
         if (matchingDocs.length > 0) {
           const docAllowed = matchingDocs.some((d) => {
-            if (d.scope === 'SECTOR' && acc.role === 'COORDINATOR') {
-              return d.sectorId === acc.sectorId;
-            }
+            if (d.scope === 'SECTOR' && acc.role === 'COORDINATOR') return d.sectorId === acc.sectorId;
             if (d.scope === 'COMMITTEE') {
-              return (
-                (acc.role === 'NEWS_COMMITTEE_MEMBER' &&
-                  d.committeeId === acc.committeeId) ||
-                (acc.role === 'COORDINATOR' &&
-                  sectorToCommittee(acc.sectorId) === d.committeeId)
-              );
+              return (acc.role === 'NEWS_COMMITTEE_MEMBER' && d.committeeId === acc.committeeId) ||
+                (acc.role === 'COORDINATOR' && sectorToCommittee(acc.sectorId) === d.committeeId);
             }
-            if (d.scope === 'FAMILY' && acc.role === 'FAMILY_CHAIR') {
-              return d.familyId === acc.familyId;
-            }
+            if (d.scope === 'FAMILY' && (acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER')) return d.familyId === acc.familyId;
             return false;
           });
-          if (!docAllowed) {
-            res.status(403).json({
-              error: 'ይህን የውስጥ ሰነድ የማየት ፈቃድ የለዎትም።',
-            });
-            return;
-          }
+          if (!docAllowed) { res.status(403).json({ error: 'Access denied.' }); return; }
         }
 
         const matchingNews = db.newsPosts.filter((p) => p.imageUrl === fileUrl);
@@ -208,73 +191,46 @@ fileRoutes.get(
           const minuteAllowed = matchingMinutes.some((m: any) => {
             if (isSupervisorRole(acc)) return true;
             if (acc.role === 'COORDINATOR' && acc.sectorId === 'politics') return true;
-            if (acc.role === 'FAMILY_CHAIR') return m.familyId === acc.familyId;
+            if (acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER') return m.familyId === acc.familyId;
             return false;
           });
-          if (!minuteAllowed) {
-            res.status(403).json({ error: 'ይህን የቤተሰብ ውይይት ሰነድ የማየት ፈቃድ የለዎትም።' });
-            return;
-          }
+          if (!minuteAllowed) { res.status(403).json({ error: 'Access denied.' }); return; }
         }
         if (matchingDocs.length === 0 && matchingMinutes.length === 0 && matchingNews.length > 0) {
-          const newsAllowed = matchingNews.some(
-            (p) =>
-              p.publishedToPublic ||
-              (acc.role === 'NEWS_COMMITTEE_MEMBER' &&
-                p.committeeId === acc.committeeId) ||
-              (acc.role === 'COORDINATOR' &&
-                sectorToCommittee(acc.sectorId) === p.committeeId)
+          const newsAllowed = matchingNews.some((p) =>
+            p.publishedToPublic ||
+            (acc.role === 'NEWS_COMMITTEE_MEMBER' && p.committeeId === acc.committeeId) ||
+            (acc.role === 'COORDINATOR' && sectorToCommittee(acc.sectorId) === p.committeeId)
           );
-          if (!newsAllowed) {
-            res.status(403).json({
-              error: 'ይህን ፋይል የማየት ፈቃድ የለዎትም።',
-            });
-            return;
-          }
+          if (!newsAllowed) { res.status(403).json({ error: 'Access denied.' }); return; }
         }
 
-        const matchingExperience = db.experienceMedia.filter(
-          (m) => m.url === fileUrl
-        );
-        if (
-          matchingDocs.length === 0 &&
-          matchingNews.length === 0 &&
-          matchingExperience.length > 0 &&
-          acc.role === 'NEWS_COMMITTEE_MEMBER'
-        ) {
-          res.status(403).json({
-            error: 'ይህን የተሞክሮ ፋይል የማየት ፈቃድ የለዎትም።',
-          });
+        const matchingExperience = db.experienceMedia.filter((m) => m.url === fileUrl);
+        if (matchingDocs.length === 0 && matchingNews.length === 0 && matchingExperience.length > 0 && acc.role === 'NEWS_COMMITTEE_MEMBER') {
+          res.status(403).json({ error: 'Access denied.' });
           return;
         }
 
         const isAvatar = db.accounts.some((a) => a.avatarUrl === fileUrl);
-        if (
-          matchingDocs.length === 0 &&
-          matchingNews.length === 0 &&
-          matchingExperience.length === 0 &&
-          !isAvatar &&
-          meta.uploadedById !== acc.id
-        ) {
-          res.status(403).json({
-            error: 'ይህን ፋይል የማየት ፈቃድ የለዎትም።',
-          });
+        if (matchingDocs.length === 0 && matchingNews.length === 0 && matchingMinutes.length === 0 && matchingExperience.length === 0 && !isAvatar && meta.uploadedById !== acc.id) {
+          res.status(403).json({ error: 'Access denied.' });
           return;
         }
       }
     }
 
-    const targetPath = resolveSafeUploadPath(meta.storedName);
-    if (!targetPath || !fs.existsSync(targetPath)) {
-      res.status(404).json({ error: 'ፋይሉ በማህደር ውስጥ አልተገኘም።' });
+    const buffer = await getPortalFileBuffer(fileId);
+    if (!buffer) {
+      res.status(404).json({ error: 'File content not found.' });
       return;
     }
 
     res.setHeader('Content-Type', meta.mimeType);
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`
-    );
-    res.sendFile(targetPath);
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(buffer);
+  } catch (err) {
+    console.error('file fetch failed', err);
+    res.status(500).json({ error: 'Failed to fetch file.' });
   }
-);
+});

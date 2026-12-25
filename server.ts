@@ -1,30 +1,54 @@
-import 'dotenv/config';
+﻿import './server/env.ts';
 import compression from 'compression';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { PORT } from './server/config.ts';
-import { corsMiddleware } from './server/middleware.ts';
+import {
+  apiErrorHandler,
+  corsMiddleware,
+  ensureStoreMiddleware,
+} from './server/middleware.ts';
 import { authRoutes } from './server/routes/authRoutes.ts';
 import { fileRoutes } from './server/routes/fileRoutes.ts';
 import { portalRoutes } from './server/routes/portalRoutes.ts';
 import { publicRoutes } from './server/routes/publicRoutes.ts';
-import { loadDatabase } from './server/store.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app = express();
+export const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(corsMiddleware);
 app.use(compression());
+app.use('/api/files', express.raw({ type: 'application/octet-stream', limit: '100mb' }));
 app.use(express.json({ limit: '15mb' }));
 
-// Initialize persistent backend store on startup
-loadDatabase();
+// Malformed JSON should return a structured API error, not Express's HTML page.
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (
+    err instanceof SyntaxError &&
+    'body' in (err as object) &&
+    req.path.startsWith('/api')
+  ) {
+    res.status(400).json({ error: 'Invalid JSON payload.', code: 'INVALID_JSON' });
+    return;
+  }
+  next(err);
+});
+
+// Ensure DB/store is ready (important for Vercel serverless + local server).
+// /api/health handles its own store check so it can report clear diagnostics.
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health') {
+    next();
+    return;
+  }
+  void ensureStoreMiddleware(req, res, next);
+});
 
 // Dedicated self-hosted API routes
 app.use('/api', publicRoutes);
@@ -34,10 +58,33 @@ app.use('/api', portalRoutes);
 
 // Guard unknown /api/* requests from falling through to SPA HTML
 app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'የተጠየቀው የአገልጋይ መስመር አልተገኘም።' });
+  res.status(404).json({ error: 'API route not found.', code: 'NOT_FOUND' });
 });
 
-async function startServer() {
+// Express 4 does not catch rejected promises from async route handlers. Wrap
+// every async layer so DB/network errors always reach apiErrorHandler.
+function wrapAsyncLayer(layer: any): void {
+  if (layer?.handle?.stack) {
+    for (const nested of layer.handle.stack) wrapAsyncLayer(nested);
+  }
+  if (layer?.route?.stack) {
+    for (const routeLayer of layer.route.stack) wrapAsyncLayer(routeLayer);
+  }
+  if (typeof layer?.handle === 'function' && layer.handle.constructor?.name === 'AsyncFunction') {
+    const original = layer.handle;
+    layer.handle = function (req: any, res: any, next: any) {
+      Promise.resolve(original(req, res, next)).catch(next);
+    };
+  }
+}
+
+if ((app as any)._router?.stack) {
+  for (const layer of (app as any)._router.stack) wrapAsyncLayer(layer);
+}
+
+app.use(apiErrorHandler);
+
+export async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
@@ -90,4 +137,6 @@ async function startServer() {
   });
 }
 
-void startServer();
+if (process.env.VERCEL !== '1') {
+  void startServer();
+}

@@ -50,12 +50,18 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Mobile-first guard: nothing should create unintended page-level horizontal scroll.
+       `clip` (unlike `hidden`) does not create a scroll container, so sticky headers work. */
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-surface-light text-ink-light dark:bg-surface-dark dark:text-ink-dark antialiased transition-colors duration-150;
     font-family: var(--font-sans);
     line-height: 1.65;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   :lang(am) {
@@ -136,7 +142,9 @@ main li {
   border-radius: 0.5rem;
 }
 
-/* Comfortable 44px+ tap targets for actions and form controls on touch screens. */
+/* Comfortable 44px+ tap targets for actions and form controls on touch screens.
+   Only compact/icon buttons get a 44px min-width so labelled buttons, tabs and
+   table actions never force wide rows on 360px phones. */
 @media (max-width: 1023px) {
   .tap-target,
   main button,
@@ -144,13 +152,63 @@ main li {
   main a[class*="rounded-["],
   main [role="tab"] {
     min-height: 44px;
-    min-width: 44px;
     touch-action: manipulation;
+  }
+
+  .tap-target,
+  main button[aria-label],
+  main button[class*="px-1"],
+  main button[class*="p-1"] {
+    min-width: 44px;
   }
 
   main input:not([type="checkbox"]),
   main select {
     min-height: 44px;
+    max-width: 100%;
+  }
+}
+
+/* Keep every modal inside the visible viewport on short phones and landscape,
+   pinning the header while the body scrolls. Excludes the full-height mobile
+   navigation drawer (which uses lg:hidden). */
+[role='dialog']:not(.lg\:hidden) {
+  z-index: 80;
+  padding: calc(1rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-right))
+    calc(1rem + env(safe-area-inset-bottom))
+    calc(1rem + env(safe-area-inset-left));
+}
+
+[role='dialog']:not(.lg\:hidden) > div:not(.fixed) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(
+    100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+}
+
+[role='dialog']:not(.lg\:hidden) > div:not(.fixed) > .overflow-y-auto,
+[role='dialog']:not(.lg\:hidden) > div:not(.fixed) > form.overflow-y-auto {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none !important;
+}
+
+/* Keep bottom content clear of the iPhone home indicator and prevent iOS
+   Safari from zooming the viewport when focusing small form controls. */
+@media (max-width: 767px) {
+  main {
+    padding-bottom: max(4rem, calc(env(safe-area-inset-bottom) + 4rem));
+  }
+
+  main input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  main select,
+  main textarea,
+  [role='dialog'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  [role='dialog'] select,
+  [role='dialog'] textarea {
+    font-size: 16px;
   }
 }
 
@@ -199,16 +257,69 @@ main li {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
+  max-width: 100%;
+}
+
+/* Keep long translated labels inside their flex/grid parents. */
+main button,
+main [role="tab"] {
+  max-width: 100%;
+}
+
+/* On phones, let labelled controls wrap instead of forcing horizontal overflow.
+   Real data tables keep nowrap inside their own horizontal scroll container. */
+@media (max-width: 767px) {
+  main :where(button, a, [role="tab"]).whitespace-nowrap {
+    white-space: normal;
+  }
+
+  main .overflow-x-auto :where(td, th).whitespace-nowrap,
+  main .overflow-auto :where(td, th).whitespace-nowrap {
+    white-space: nowrap;
+  }
 }
 
 /* Wide tables scroll sideways smoothly without pushing the page out of shape. */
-[class~="overflow-x-auto"] {
+[class~="overflow-x-auto"],
+[class~="overflow-auto"] {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
+  max-width: 100%;
 }
 
-[class~="overflow-x-auto"] > table {
+[class~="overflow-x-auto"] > table,
+[class~="overflow-auto"] > table {
   min-width: 100%;
+}
+
+/* Prevent date/time/select inputs and long unbroken strings from widening phone layouts. */
+main input,
+main select,
+main textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+main table td,
+main table th {
+  overflow-wrap: anywhere;
+}
+
+/* Mobile-first guardrails for small phones (360px-430px). */
+@media (max-width: 639px) {
+  main {
+    overflow-x: clip;
+  }
+
+  main [class*="min-w-[200px]"],
+  main [class*="min-w-[160px]"] {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  main .grid.grid-cols-3 {
+    gap: 0.5rem;
+  }
 }
 
 @media print {

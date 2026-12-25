@@ -1,4 +1,4 @@
-import React, {
+﻿import React, {
   createContext,
   useCallback,
   useContext,
@@ -218,7 +218,8 @@ interface AppContextValue {
     newPassword: string
   ) => Promise<{ ok: boolean; error?: string }>;
   uploadFileToServer: (
-    file: File
+    file: File,
+    options?: { allowAnyType?: boolean }
   ) => Promise<{ url: string; fileName: string; mimeType: string; sizeBytes: number; sha256?: string }>;
   addNewsPost: (
     post: Omit<HibretNewsPost, 'id' | 'publishedDate' | 'authorName'> & {
@@ -287,6 +288,7 @@ interface AppContextValue {
     file: File;
   }) => Promise<void>;
   reviewFamilyMeetingMinute: (familyId: FamilyId, id: string) => Promise<void>;
+  deleteFamilyMeetingMinute: (familyId: FamilyId, id: string) => Promise<void>;
   deleteFamilyActivity: (activityId: string) => Promise<void>;
   addFamilyMember: (input: {
     familyId: FamilyId;
@@ -706,16 +708,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
   const uploadFileToServer: AppContextValue['uploadFileToServer'] = async (
-    file
+    file,
+    options
   ) => {
-    const base64Data = await fileToBase64(file);
-    const res = await apiFetch<{ url: string; fileName: string; mimeType: string; sizeBytes: number; sha256?: string }>('/api/files', {
-      method: 'POST',
-      body: JSON.stringify({
-        fileName: file.name,
-        mimeType: file.type,
-        base64Data,
-      }),
+    const res = await new Promise<{ url: string; fileName: string; mimeType: string; sizeBytes: number; sha256?: string }>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open('POST', options?.allowAnyType ? '/api/files?familyUpload=1' : '/api/files');
+      request.withCredentials = true;
+      const token = getAuthToken();
+      if (token) request.setRequestHeader('Authorization', `Bearer ${token}`);
+      request.setRequestHeader('Content-Type', 'application/octet-stream');
+      request.setRequestHeader('X-Upload-File-Name', encodeURIComponent(file.name));
+      request.setRequestHeader('X-Upload-Mime-Type', file.type || 'application/octet-stream');
+      request.onload = () => {
+        let payload: any = {};
+        try { payload = JSON.parse(request.responseText || '{}'); } catch { /* handled below */ }
+        if (request.status >= 200 && request.status < 300) resolve(payload);
+        else reject(new Error(payload.error || `Upload failed (${request.status}).`));
+      };
+      request.onerror = () => reject(new Error('Upload connection failed.'));
+      request.send(file);
     });
     return { url: res.url, fileName: res.fileName, mimeType: res.mimeType, sizeBytes: res.sizeBytes, sha256: res.sha256 };
   };
@@ -880,7 +892,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const uploadFamilyMeetingMinute: AppContextValue['uploadFamilyMeetingMinute'] = async (input) => {
-    const uploaded = await uploadFileToServer(input.file);
+    const uploaded = await uploadFileToServer(input.file, { allowAnyType: true });
     await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${input.familyId}/meeting-minutes`, {
       method: 'POST',
       body: JSON.stringify({
@@ -903,6 +915,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${familyId}/meeting-minutes/${id}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ secure: true }),
+    });
+    await refreshWorkspace();
+  };
+
+  const deleteFamilyMeetingMinute: AppContextValue['deleteFamilyMeetingMinute'] = async (familyId, id) => {
+    await apiFetch(`/api/families/${familyId}/meeting-minutes/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     });
     await refreshWorkspace();
   };
@@ -1118,6 +1137,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         deleteCommitteeRegistryItem,
         uploadFamilyMeetingMinute,
         reviewFamilyMeetingMinute,
+        deleteFamilyMeetingMinute,
         addFamilyActivity,
         deleteFamilyActivity,
         addFamilyMember,
@@ -1147,3 +1167,4 @@ export function useApp(): AppContextValue {
   }
   return ctx;
 }
+

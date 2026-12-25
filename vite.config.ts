@@ -161,6 +161,14 @@ export default defineConfig(() => {
       hmr: false as const,
       ws: false as const,
       watch: null,
+      // Only used when Vite is run standalone (e.g. `npx vite`). When `server.ts`
+      // mounts Vite in middlewareMode, /api is served by Express before Vite.
+      proxy: {
+        '/api': {
+          target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:3000',
+          changeOrigin: false,
+        },
+      },
     },
   };
 });
