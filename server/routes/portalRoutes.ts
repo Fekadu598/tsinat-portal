@@ -15,7 +15,7 @@ import {
   sanitizeAccount,
   verifyPassword,
 } from '../security.ts';
-import { deletePortalFile, ensureStoreReady, mutateDatabase } from '../store.ts';
+import { deletePortalFile, ensureStoreReady, getPortalFileBuffer, mutateDatabase } from '../store.ts';
 import type {
   CallAnnouncement,
   CommitteeMemberEntry,
@@ -1692,8 +1692,42 @@ portalRoutes.post(
     }
     const existing = (db.familyMeetingMinutes || []).find((m) => m.familyId === familyId && m.slot === slot);
     if (existing) {
-      res.status(409).json({ error: 'ይህ የውይይት ቦታ ቀድሞ ተመዝግቧል። የተጠበቀ መዝገብ መተካት አይቻልም።' });
-      return;
+      // Self-heal stale/ghost slot: if the referenced file blob is missing, allow replacing it.
+      const existingFileId = String(existing.fileUrl || '').startsWith('/api/files/')
+        ? String(existing.fileUrl).split('/').pop() || ''
+        : '';
+      let existingBlobMissing = false;
+      if (existingFileId) {
+        try {
+          const buf = await getPortalFileBuffer(existingFileId);
+          existingBlobMissing = !buf;
+        } catch {
+          existingBlobMissing = true;
+        }
+      } else {
+        existingBlobMissing = true;
+      }
+
+      if (!existingBlobMissing) {
+        if (existing.isSecured || existing.status === 'secured') {
+          res.status(409).json({ error: 'ይህ የውይይት ቦታ ቀድሞ ተመዝግቧል። የተጠበቀ መዝገብ መተካት አይቻልም።' });
+          return;
+        }
+        res.status(409).json({ error: 'ይህ የውይይት ቦታ ቀድሞ ተመዝግቧል። እባክዎ ያለውን መዝገብ ይሰርዙ ወይም ይቀይሩ።' });
+        return;
+      }
+
+      // Missing blob = broken/ghost record. Remove it so the slot can be re-uploaded.
+      try {
+        await mutateDatabase((db2) => {
+          if (!db2.familyMeetingMinutes) db2.familyMeetingMinutes = [];
+          const idx = db2.familyMeetingMinutes.findIndex((m) => m.familyId === familyId && m.slot === slot);
+          if (idx < 0) return;
+          db2.familyMeetingMinutes.splice(idx, 1);
+        });
+      } catch {
+        // continue; commit-time duplicate check below is authoritative
+      }
     }
 
     const now = new Date().toISOString();

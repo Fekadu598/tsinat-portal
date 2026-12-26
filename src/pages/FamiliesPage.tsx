@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/I18nContext';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -26,7 +26,7 @@ import { useApp } from '../context/AppContext';
 import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
-import { fetchAuthorizedFileBlobUrl } from '../services/apiClient';
+import { buildApiUrl, fetchAuthorizedFileBlobUrl, getAuthToken } from '../services/apiClient';
 import { createSamplePdfDataUri, isSafeDocumentUrl } from '../utils/pdfGenerator';
 import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatBirr, formatBirrAmount, withYePrefix } from '../utils/format';
@@ -382,12 +382,76 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     }
   };
 
+  const GHOST_MINUTE_SLOTS_KEY = 'tsinat_hidase_minute_ghost_ids_v1';
+  const HIDASE_GHOST_FAMILY_ID: FamilyId = 1;
+  const HIDASE_GHOST_SLOTS = new Set([1, 2, 3]);
+  const [dismissedGhostMinuteIds, setDismissedGhostMinuteIds] = useState<string[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(GHOST_MINUTE_SLOTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const markGhostMinuteDismissed = (id: string) => {
+    setDismissedGhostMinuteIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try { sessionStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
+  const isHidaseGhostCandidate = (m: any) =>
+    m && m.familyId === HIDASE_GHOST_FAMILY_ID && HIDASE_GHOST_SLOTS.has(Number(m.slot));
+
+  const isKnownGhostMinute = (m: any) =>
+    Boolean(m && (dismissedGhostMinuteIds.includes(m.id) || (isHidaseGhostCandidate(m) && !m.fileUrl)));
+
+  const getVisibleFamilyMeetingMinutes = (familyId: FamilyId) =>
+    (familyMeetingMinutes || []).filter((m: any) => {
+      if (m.familyId !== familyId) return false;
+      if (isKnownGhostMinute(m)) return false;
+      return true;
+    });
+
+  // Hidase slots 1-3: server files were removed but stale DB/UI records may remain.
+  // Probe the file URLs and auto-clear ghost records so slots render empty and can be re-uploaded.
+  useEffect(() => {
+    const candidates = (familyMeetingMinutes || []).filter((m: any) =>
+      isHidaseGhostCandidate(m) && !dismissedGhostMinuteIds.includes(m.id) && typeof m.fileUrl === 'string' && m.fileUrl
+    );
+    if (candidates.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      for (const rec of candidates) {
+        try {
+          const url = buildApiUrl(rec.fileUrl);
+          const res = await fetch(url, { method: 'GET', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : undefined });
+          if (res.ok) continue;
+          if (res.status === 404 || res.status === 410) {
+            if (cancelled) return;
+            markGhostMinuteDismissed(rec.id);
+            // Best-effort server cleanup so the stale slot is actually freed.
+            try { await deleteFamilyMeetingMinute(HIDASE_GHOST_FAMILY_ID, rec.id); } catch { /* ignore - local hide still unblocks UI */ }
+          }
+        } catch {
+          // Network uncertainty: do not delete valid records.
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [familyMeetingMinutes, dismissedGhostMinuteIds.join('|')]);
+
   const handleUploadMinuteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageFamily || submitting || minuteUploading) return;
     if (!minuteFile) { notifyError(translateUi("እባክዎ የቃለ-ጉባኤ ፋይል ይምረጡ።")); return; }
     if (!minuteTopic.trim()) { notifyError(translateUi("የውይይት ርዕስ ያስፈልጋል።")); return; }
-    const slotTaken = (familyMeetingMinutes || []).some((m: any) => m.familyId === activeFamilyId && m.slot === minuteSlot);
+    const slotTaken = getVisibleFamilyMeetingMinutes(activeFamilyId).some((m: any) => m.slot === minuteSlot);
     if (slotTaken) { notifyError(translateUi("ይህ የውይይት ቁጥር ቀድሞ ተመዝግቧል።")); return; }
     setMinuteUploading(true);
     try {
@@ -921,8 +985,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
 
       {/* Family Meeting Minutes (1-12) */}
       {(() => {
-        const minutes = (familyMeetingMinutes || [])
-          .filter((m: any) => m.familyId === activeFamilyId)
+        const minutes = getVisibleFamilyMeetingMinutes(activeFamilyId)
+          .slice()
           .sort((a: any,b: any) => a.slot - b.slot);
         const bySlot = new Map(minutes.map((m: any)=>[m.slot,m]));
         const canUploadMinutes = canManageFamily; // family chair of this family
