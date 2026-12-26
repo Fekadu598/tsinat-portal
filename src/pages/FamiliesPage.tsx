@@ -57,6 +57,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     addDocument,
     approveDocument,
     deleteDocument,
+    refreshWorkspace,
   } = useApp();
 
   const [selectedFamilyId, setSelectedFamilyId] = useState<FamilyId>(1);
@@ -113,6 +114,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   const [minuteComposition, setMinuteComposition] = useState('');
   const [minuteFile, setMinuteFile] = useState<File | null>(null);
   const [minuteUploading, setMinuteUploading] = useState(false);
+  const [minuteSyncing, setMinuteSyncing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const isFamilyChair = currentAccount?.role === 'FAMILY_CHAIR';
@@ -387,21 +389,39 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   const HIDASE_GHOST_SLOTS = new Set([1, 2, 3]);
   const [dismissedGhostMinuteIds, setDismissedGhostMinuteIds] = useState<string[]>(() => {
     try {
-      const raw = sessionStorage.getItem(GHOST_MINUTE_SLOTS_KEY);
+      const raw = sessionStorage.getItem(GHOST_MINUTE_SLOTS_KEY) ?? localStorage.getItem(GHOST_MINUTE_SLOTS_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
     } catch {
       return [];
     }
   });
+  const [minuteBusyById, setMinuteBusyById] = useState<Record<string, boolean>>({});
+
+  const setMinuteBusy = (id: string, busy: boolean) => {
+    setMinuteBusyById((prev) => {
+      if (busy) return { ...prev, [id]: true };
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
 
   const markGhostMinuteDismissed = (id: string) => {
     setDismissedGhostMinuteIds((prev) => {
       if (prev.includes(id)) return prev;
       const next = [...prev, id];
       try { sessionStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      try { localStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
+  };
+
+  const clearDismissedGhostMinutes = () => {
+    setDismissedGhostMinuteIds([]);
+    try { sessionStorage.removeItem(GHOST_MINUTE_SLOTS_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(GHOST_MINUTE_SLOTS_KEY); } catch { /* ignore */ }
   };
 
   const isHidaseGhostCandidate = (m: any) =>
@@ -417,8 +437,48 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       return true;
     });
 
-  // Hidase slots 1-3: server files were removed but stale DB/UI records may remain.
-  // Probe the file URLs and auto-clear ghost records so slots render empty and can be re-uploaded.
+  // Hidase slots 1-3: DB/files may already be gone, but stale UI records can linger in workspace state.
+  // When the server no longer returns a record for a slot, clear any stale local dismissal/cache for it.
+  useEffect(() => {
+    if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
+    const hidaseMinutes = (familyMeetingMinutes || []).filter((m: any) => m.familyId === HIDASE_GHOST_FAMILY_ID);
+    const presentIds = new Set(hidaseMinutes.map((m: any) => m.id));
+    const presentSlots = new Set(hidaseMinutes.map((m: any) => Number(m.slot)));
+
+    setDismissedGhostMinuteIds((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev.filter((id) => {
+        // Keep dismissal only while the stale record is still present in workspace state.
+        // If DB is clean/missing it, clear the dismissal so UI follows real server state.
+        if (!presentIds.has(id)) return false;
+        return true;
+      });
+      if (next.length === prev.length) return prev;
+      try {
+        if (next.length) {
+          sessionStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next));
+          localStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next));
+        } else {
+          sessionStorage.removeItem(GHOST_MINUTE_SLOTS_KEY);
+          localStorage.removeItem(GHOST_MINUTE_SLOTS_KEY);
+        }
+      } catch { /* ignore */ }
+      return next;
+    });
+
+    // If a slot is truly gone from API/DB, there is nothing to "ghost"-block anymore.
+    // (No-op except ensuring we don't keep stale local state around.)
+    void presentSlots;
+  }, [activeFamilyId, familyMeetingMinutes]);
+
+  // Always re-fetch authoritative workspace state when viewing Hidase minutes,
+  // so clean DB state replaces any stale frontend state immediately.
+  useEffect(() => {
+    if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
+    void refreshWorkspace().catch(() => undefined);
+  }, [activeFamilyId, refreshWorkspace]);
+
+  // Probe Hidase slots 1-3 file URLs and auto-clear ghost records when file is missing.
   useEffect(() => {
     const candidates = (familyMeetingMinutes || []).filter((m: any) =>
       isHidaseGhostCandidate(m) && !dismissedGhostMinuteIds.includes(m.id) && typeof m.fileUrl === 'string' && m.fileUrl
@@ -465,6 +525,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         file: minuteFile,
       });
       notifySuccess(translateUi("የቤተሰብ ውይይት በተሳካ ሁኔታ ተመዝግቧል።"));
+      // Force a clean re-fetch so the UI reflects authoritative server/workspace state immediately.
+      await refreshWorkspace().catch(() => undefined);
       setMinuteModalOpen(false);
       setMinuteTopic('');
       setMinuteAttendance('');
@@ -480,10 +542,40 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   const handleDeleteMeetingMinute = async (rec: FamilyMeetingMinute) => {
     if (!window.confirm(translateUi("ይህን የቤተሰብ ውይይት መዝገብ ሰርዝ?"))) return;
     try {
+      setMinuteBusy(rec.id, true);
       await deleteFamilyMeetingMinute(activeFamilyId, rec.id);
+      markGhostMinuteDismissed(rec.id); // prevent stale UI reappearance before/after refresh
       notifySuccess(translateUi("የቤተሰብ ውይይት መዝገብ ተሰርዟል።"));
+      await refreshWorkspace().catch(() => undefined);
     } catch (err) {
-      notifyError(err instanceof Error ? err.message : translateUi("አልተሳካም።"));
+      const msg = err instanceof Error ? err.message : translateUi("አልተሳካም።");
+      // If the server says it's already gone, clear local stale state and refresh.
+      if (/not found|አልተገኘ|404/i.test(msg)) {
+        markGhostMinuteDismissed(rec.id);
+        await refreshWorkspace().catch(() => undefined);
+      }
+      notifyError(msg);
+    } finally {
+      setMinuteBusy(rec.id, false);
+    }
+  };
+
+  const handleResetHidaseMinuteSlots = async () => {
+    if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
+    if (!canManageFamily && !isSupervisor) return;
+    const ok = window.confirm(translateUi("የሕዳሴ ቤተሰብ የውይይት 1-3 የተቀሩ የፊት-ገጽ መረጃዎች ይጸዳሉ እና ዳታው እንደገና ይጫናል። ቀጥል?"));
+    if (!ok) return;
+    setMinuteSyncing(true);
+    try {
+      clearDismissedGhostMinutes();
+      setMinuteModalOpen(false);
+      setPreviewDoc((prev) => (prev && String((prev as any).docCode || '').includes(`FAM-${HIDASE_GHOST_FAMILY_ID}-MIN-`) ? null : prev));
+      await refreshWorkspace();
+      notifySuccess(translateUi("የሕዳሴ ውይይት መረጃ ተዘምኗል።"));
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : translateUi("ዳታውን ማዘመን አልተቻለም።"));
+    } finally {
+      setMinuteSyncing(false);
     }
   };
 
@@ -1006,6 +1098,18 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">
                   {translateUi("የተጠበቁ")} {securedCount}/12
                 </span>
+                {(canUploadMinutes || isSupervisor) && activeFamilyId === HIDASE_GHOST_FAMILY_ID && (
+                  <button
+                    type="button"
+                    onClick={() => void handleResetHidaseMinuteSlots()}
+                    disabled={minuteSyncing}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                    title={translateUi("የተቀረ የፊት-ገጽ መረጃ ካለ ያጸዳል እና ከሰርቨር እንደገና ይጭናል")}
+                  >
+                    <RotateCcw className={`h-3.5 w-3.5 ${minuteSyncing ? 'animate-spin' : ''}`} />
+                    <span>{minuteSyncing ? translateUi("በማዘመን ላይ...") : translateUi("ዳታ አዘምን / ጸዳ")}</span>
+                  </button>
+                )}
                 {canUploadMinutes && (
                   <button type="button" onClick={() => { setMinuteSlot(([1,2,3,4,5,6,7,8,9,10,11,12].find(n=>!bySlot.has(n)) as number) || 1); setMinuteDate(todayDate); setMinuteModalOpen(true); }}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer">
@@ -1067,8 +1171,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                             </button>
                           )}
                           {canUploadMinutes && (
-                            <button type="button" onClick={() => void handleDeleteMeetingMinute(rec)}
-                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-red-200 dark:border-red-900 px-2.5 py-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer">
+                            <button type="button" disabled={Boolean(minuteBusyById[rec.id])} onClick={() => void handleDeleteMeetingMinute(rec)}
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-red-200 dark:border-red-900 px-2.5 py-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer disabled:opacity-60">
                               <Trash2 className="h-3 w-3" /> {translateUi("ሰርዝ")}
                             </button>
                           )}
@@ -1814,7 +1918,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የውይይት ቁጥር (1–12)")}</label>
                   <select value={minuteSlot} onChange={(e)=>setMinuteSlot(Number(e.target.value))} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
                     {Array.from({length:12},(_,i)=>i+1).map(n => {
-                      const taken = (familyMeetingMinutes||[]).some((m:any)=>m.familyId===activeFamilyId && m.slot===n);
+                      const taken = getVisibleFamilyMeetingMinutes(activeFamilyId).some((m:any)=>m.slot===n);
                       return <option key={n} value={n} disabled={taken}>{'የቤተሰብ ውይይት ' + n + (taken ? translateUi(" (ተመዝግቧል)") : '')}</option>;
                     })}
                   </select>
