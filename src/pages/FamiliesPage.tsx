@@ -1108,7 +1108,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                     )}
                   </div>
                 );
-              ): null}
+              ))}
             </div>
           </section>
         );
