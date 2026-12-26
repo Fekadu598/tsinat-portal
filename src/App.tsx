@@ -1,5 +1,6 @@
 import { useI18n } from './i18n/I18nContext';
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { MainLayout } from './components/layout/MainLayout';
 import { AppProvider, useApp } from './context/AppContext';
@@ -175,6 +176,7 @@ export default function App() {
   return (
     <AppProvider>
       <PortalShell />
+      <SpeedInsights />
     </AppProvider>
   );
 }
