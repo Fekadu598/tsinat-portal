@@ -377,28 +377,12 @@ export async function downloadAuthorizedFile(
   return true;
 }
 
-/** Remove any legacy service-worker cached API responses so stale workspace data never resurfaces. */
+/** Drop all browser cache entries so stale HTML/JS/API data never resurfaces. */
 export async function purgeApiCache(): Promise<void> {
   if (typeof caches === 'undefined') return;
   try {
     const keys = await caches.keys();
-    await Promise.all(
-      keys.map(async (key) => {
-        const cache = await caches.open(key);
-        const requests = await cache.keys();
-        await Promise.all(
-          requests.map((request) => {
-            try {
-              return new URL(request.url).pathname.startsWith('/api/')
-                ? cache.delete(request)
-                : Promise.resolve(false);
-            } catch {
-              return Promise.resolve(false);
-            }
-          })
-        );
-      })
-    );
+    await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
   } catch {
     // Cache Storage unavailable (private mode / unsupported browser)
   }

@@ -60,6 +60,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           navigateFallbackDenylist: [/^\/api\//],
           // Precache only the app shell + static assets. Lazy page chunks
           // (including xlsx) are cached on demand instead of slowing first load.

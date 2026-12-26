@@ -26,7 +26,7 @@ import { useApp } from '../context/AppContext';
 import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
-import { buildApiUrl, downloadAuthorizedFile, getAuthToken, purgeApiCache } from '../services/apiClient';
+import { downloadAuthorizedFile, purgeApiCache } from '../services/apiClient';
 import { createSamplePdfDataUri, isSafeDocumentUrl } from '../utils/pdfGenerator';
 import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatBirr, formatBirrAmount, withYePrefix } from '../utils/format';
@@ -384,18 +384,11 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     }
   };
 
-  const GHOST_MINUTE_SLOTS_KEY = 'tsinat_hidase_minute_ghost_ids_v1';
-  const HIDASE_GHOST_FAMILY_ID: FamilyId = 1;
-  const HIDASE_GHOST_SLOTS = new Set([1, 2, 3]);
-  const [dismissedGhostMinuteIds, setDismissedGhostMinuteIds] = useState<string[]>(() => {
-    try {
-      const raw = sessionStorage.getItem(GHOST_MINUTE_SLOTS_KEY) ?? localStorage.getItem(GHOST_MINUTE_SLOTS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
+  const HIDASE_CLEAN_FAMILY_ID: FamilyId = 1;
+  const HIDASE_CLEAN_SLOTS = new Set([1, 2, 3]);
+  // Hidase slots 1-3 render ONLY after a fresh, successful /api/workspace fetch.
+  // No localStorage/sessionStorage, mock, seed, or fallback data is ever used.
+  const [hidaseMinutesFresh, setHidaseMinutesFresh] = useState(false);
   const [minuteBusyById, setMinuteBusyById] = useState<Record<string, boolean>>({});
 
   const setMinuteBusy = (id: string, busy: boolean) => {
@@ -408,104 +401,31 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     });
   };
 
-  const markGhostMinuteDismissed = (id: string) => {
-    setDismissedGhostMinuteIds((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      try { sessionStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      try { localStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  };
-
-  const clearDismissedGhostMinutes = () => {
-    setDismissedGhostMinuteIds([]);
-    try { sessionStorage.removeItem(GHOST_MINUTE_SLOTS_KEY); } catch { /* ignore */ }
-    try { localStorage.removeItem(GHOST_MINUTE_SLOTS_KEY); } catch { /* ignore */ }
-  };
-
-  const isHidaseGhostCandidate = (m: any) =>
-    m && m.familyId === HIDASE_GHOST_FAMILY_ID && HIDASE_GHOST_SLOTS.has(Number(m.slot));
-
-  const isKnownGhostMinute = (m: any) =>
-    Boolean(m && (dismissedGhostMinuteIds.includes(m.id) || (isHidaseGhostCandidate(m) && !m.fileUrl)));
-
   const getVisibleFamilyMeetingMinutes = (familyId: FamilyId) =>
     (familyMeetingMinutes || []).filter((m: any) => {
-      if (m.familyId !== familyId) return false;
-      if (isKnownGhostMinute(m)) return false;
+      if (Number(m.familyId) !== Number(familyId)) return false;
+      if (familyId === HIDASE_CLEAN_FAMILY_ID && HIDASE_CLEAN_SLOTS.has(Number(m.slot))) {
+        if (!hidaseMinutesFresh) return false;
+        return Boolean(
+          m && m.id && typeof m.fileUrl === 'string' && m.fileUrl.trim()
+        );
+      }
       return true;
     });
 
-  // Hidase slots 1-3: DB/files may already be gone, but stale UI records can linger in workspace state.
-  // When the server no longer returns a record for a slot, clear any stale local dismissal/cache for it.
+  // Purge stale caches and force a fresh authoritative fetch when viewing Hidase.
+  // Until that fetch succeeds, slots 1-3 are strictly empty (zero fallback data).
   useEffect(() => {
-    if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
-    const hidaseMinutes = (familyMeetingMinutes || []).filter((m: any) => m.familyId === HIDASE_GHOST_FAMILY_ID);
-    const presentIds = new Set(hidaseMinutes.map((m: any) => m.id));
-    const presentSlots = new Set(hidaseMinutes.map((m: any) => Number(m.slot)));
-
-    setDismissedGhostMinuteIds((prev) => {
-      if (prev.length === 0) return prev;
-      const next = prev.filter((id) => {
-        // Keep dismissal only while the stale record is still present in workspace state.
-        // If DB is clean/missing it, clear the dismissal so UI follows real server state.
-        if (!presentIds.has(id)) return false;
-        return true;
-      });
-      if (next.length === prev.length) return prev;
-      try {
-        if (next.length) {
-          sessionStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next));
-          localStorage.setItem(GHOST_MINUTE_SLOTS_KEY, JSON.stringify(next));
-        } else {
-          sessionStorage.removeItem(GHOST_MINUTE_SLOTS_KEY);
-          localStorage.removeItem(GHOST_MINUTE_SLOTS_KEY);
-        }
-      } catch { /* ignore */ }
-      return next;
-    });
-
-    // If a slot is truly gone from API/DB, there is nothing to "ghost"-block anymore.
-    // (No-op except ensuring we don't keep stale local state around.)
-    void presentSlots;
-  }, [activeFamilyId, familyMeetingMinutes]);
-
-  // Always re-fetch authoritative workspace state when viewing Hidase minutes,
-  // so clean DB state replaces any stale frontend state immediately.
-  useEffect(() => {
-    if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
-    void purgeApiCache();
-    void refreshWorkspace().catch(() => undefined);
-  }, [activeFamilyId, refreshWorkspace]);
-
-  // Probe Hidase slots 1-3 file URLs and auto-clear ghost records when file is missing.
-  useEffect(() => {
-    const candidates = (familyMeetingMinutes || []).filter((m: any) =>
-      isHidaseGhostCandidate(m) && !dismissedGhostMinuteIds.includes(m.id) && typeof m.fileUrl === 'string' && m.fileUrl
-    );
-    if (candidates.length === 0) return;
+    if (activeFamilyId !== HIDASE_CLEAN_FAMILY_ID) return;
     let cancelled = false;
-    (async () => {
-      for (const rec of candidates) {
-        try {
-          const url = buildApiUrl(rec.fileUrl);
-          const res = await fetch(url, { method: 'GET', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : undefined });
-          if (res.ok) continue;
-          if (res.status === 404 || res.status === 410) {
-            if (cancelled) return;
-            markGhostMinuteDismissed(rec.id);
-            // Best-effort server cleanup so the stale slot is actually freed.
-            try { await deleteFamilyMeetingMinute(HIDASE_GHOST_FAMILY_ID, rec.id); } catch { /* ignore - local hide still unblocks UI */ }
-          }
-        } catch {
-          // Network uncertainty: do not delete valid records.
-        }
-      }
-    })();
+    setHidaseMinutesFresh(false);
+    void purgeApiCache().finally(() => {
+      void refreshWorkspace().then((ok) => {
+        if (!cancelled) setHidaseMinutesFresh(Boolean(ok));
+      });
+    });
     return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [familyMeetingMinutes, dismissedGhostMinuteIds.join('|')]);
+  }, [activeFamilyId, refreshWorkspace]);
 
   const handleUploadMinuteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -527,7 +447,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       });
       notifySuccess(translateUi("የቤተሰብ ውይይት በተሳካ ሁኔታ ተመዝግቧል።"));
       // Force a clean re-fetch so the UI reflects authoritative server/workspace state immediately.
-      await refreshWorkspace().catch(() => undefined);
+      const ok = await refreshWorkspace().catch(() => false);
+      if (activeFamilyId === HIDASE_CLEAN_FAMILY_ID) setHidaseMinutesFresh(Boolean(ok));
       setMinuteModalOpen(false);
       setMinuteTopic('');
       setMinuteAttendance('');
@@ -545,15 +466,15 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     try {
       setMinuteBusy(rec.id, true);
       await deleteFamilyMeetingMinute(activeFamilyId, rec.id);
-      markGhostMinuteDismissed(rec.id); // prevent stale UI reappearance before/after refresh
       notifySuccess(translateUi("የቤተሰብ ውይይት መዝገብ ተሰርዟል።"));
-      await refreshWorkspace().catch(() => undefined);
+      const ok = await refreshWorkspace().catch(() => false);
+      if (activeFamilyId === HIDASE_CLEAN_FAMILY_ID) setHidaseMinutesFresh(Boolean(ok));
     } catch (err) {
       const msg = err instanceof Error ? err.message : translateUi("አልተሳካም።");
-      // If the server says it's already gone, clear local stale state and refresh.
+      // Even if the server says it's already gone, re-fetch authoritative state.
       if (/not found|አልተገኘ|404/i.test(msg)) {
-        markGhostMinuteDismissed(rec.id);
-        await refreshWorkspace().catch(() => undefined);
+        const ok = await refreshWorkspace().catch(() => false);
+        if (activeFamilyId === HIDASE_CLEAN_FAMILY_ID) setHidaseMinutesFresh(Boolean(ok));
       }
       notifyError(msg);
     } finally {
@@ -562,22 +483,23 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   };
 
   const handleResetHidaseMinuteSlots = async () => {
-    if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
+    if (activeFamilyId !== HIDASE_CLEAN_FAMILY_ID) return;
     if (!canManageFamily && !isSupervisor) return;
     const ok = window.confirm(translateUi("የሕዳሴ ቤተሰብ የውይይት 1-3 የተቀሩ የፊት-ገጽ መረጃዎች ይጸዳሉ እና ዳታው እንደገና ይጫናል። ቀጥል?"));
     if (!ok) return;
     setMinuteSyncing(true);
     try {
-      clearDismissedGhostMinutes();
+      setHidaseMinutesFresh(false);
       setMinuteModalOpen(false);
       setMinuteSlot(1);
       setMinuteTopic('');
       setMinuteAttendance('');
       setMinuteComposition('');
       setMinuteFile(null);
-      setPreviewDoc((prev) => (prev && String((prev as any).docCode || '').includes(`FAM-${HIDASE_GHOST_FAMILY_ID}-MIN-`) ? null : prev));
+      setPreviewDoc((prev) => (prev && String((prev as any).docCode || '').includes(`FAM-${HIDASE_CLEAN_FAMILY_ID}-MIN-`) ? null : prev));
       await purgeApiCache();
-      await refreshWorkspace();
+      const fresh = await refreshWorkspace();
+      setHidaseMinutesFresh(Boolean(fresh));
       notifySuccess(translateUi("የሕዳሴ ውይይት መረጃ ተዘምኗል።"));
     } catch (err) {
       notifyError(err instanceof Error ? err.message : translateUi("ዳታውን ማዘመን አልተቻለም።"));
@@ -1086,7 +1008,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">
                   {translateUi("የተጠበቁ")} {securedCount}/12
                 </span>
-                {(canUploadMinutes || isSupervisor) && activeFamilyId === HIDASE_GHOST_FAMILY_ID && (
+                {(canUploadMinutes || isSupervisor) && activeFamilyId === HIDASE_CLEAN_FAMILY_ID && (
                   <button
                     type="button"
                     onClick={() => void handleResetHidaseMinuteSlots()}
