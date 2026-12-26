@@ -30,7 +30,10 @@ import {
   HIBRET_NEWS_COMMITTEES_META,
   HIBRET_SECTORS_META,
 } from '../data/hibretUiMetadata';
-import { fetchAuthorizedFileBlobUrl } from '../services/apiClient';
+import {
+  buildAuthorizedFileUrl,
+  downloadAuthorizedFile,
+} from '../services/apiClient';
 import type {
   CommitteeMemberEntry,
   CommitteeRegistryItem,
@@ -466,27 +469,8 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
   const handleDownloadDocument = async (doc: HibretDocument) => {
     if (!doc.fileUrl) return;
     const fileName = doc.fileName || `${doc.docCode}.pdf`;
-    if (doc.fileUrl.startsWith('/api/files/')) {
-      try {
-        const blobUrl = await fetchAuthorizedFileBlobUrl(doc.fileUrl);
-        const anchor = document.createElement('a');
-        anchor.href = blobUrl;
-        anchor.download = fileName;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-      } catch {
-        setPreviewDoc(doc);
-      }
-      return;
-    }
-    const anchor = document.createElement('a');
-    anchor.href = doc.fileUrl;
-    anchor.download = fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
+    const ok = await downloadAuthorizedFile(doc.fileUrl, fileName);
+    if (!ok) setPreviewDoc(doc);
   };
 
   const handleAddTaskSubmit = async (e: React.FormEvent) => {
@@ -1593,7 +1577,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         <p className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <a href={m.fileUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary-soft dark:hover:bg-slate-800">
+                        <a href={buildAuthorizedFileUrl(m.fileUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary-soft dark:hover:bg-slate-800">
                           {translateUi("ክፈት")}
                         </a>
                         {canReview && !locked ? (
@@ -1622,7 +1606,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       <td className="px-3 py-2 whitespace-nowrap">{m.meetingDate}</td>
                       <td className="px-3 py-2 min-w-[180px]"><div className="font-medium text-ink-light dark:text-ink-dark">{m.discussionTopic}</div><div className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</div></td>
                       <td className="px-3 py-2"><span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>{locked ? translateUi("የተጠበቀ") : translateUi("የተመዘገበ")}</span></td>
-                      <td className="px-3 py-2"><a href={m.fileUrl} target="_blank" rel="noreferrer" className="text-brand-primary hover:underline">{translateUi("ክፈት")}</a></td>
+                      <td className="px-3 py-2"><a href={buildAuthorizedFileUrl(m.fileUrl)} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline">{translateUi("ክፈት")}</a></td>
                       <td className="px-3 py-2"><div className="flex items-center gap-2">{canReview && !locked ? (<button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">{translateUi("ገምግም እና ቆልፍ")}</button>) : (locked ? <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span> : <span className="text-[10px] text-slate-400">-</span>)}{canDelete && <button type="button" onClick={() => void deleteMinute(m)} aria-label={translateUi("ሰርዝ")} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"><Trash2 className="h-3 w-3" />{translateUi("ሰርዝ")}</button>}</div></td>
                     </tr>);
                   })}

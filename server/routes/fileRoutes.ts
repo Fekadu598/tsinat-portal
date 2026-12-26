@@ -226,10 +226,40 @@ fileRoutes.get('/:id', attachOptionalAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
-    res.setHeader('Content-Type', meta.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`);
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.send(buffer);
+    const mimeType = meta.mimeType || 'application/octet-stream';
+    const asciiName = meta.originalName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`
+    );
+    // Short private cache: fast repeat opens without serving stale content after deletes/edits.
+    res.setHeader('Cache-Control', 'private, max-age=120, must-revalidate');
+
+    // Byte-range support is required by iOS Safari / Android Chrome / Adobe mobile PDF viewers.
+    const rangeHeader = req.headers.range;
+    const rangeMatch = typeof rangeHeader === 'string' ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim()) : null;
+    if (rangeMatch) {
+      const total = buffer.length;
+      const start = rangeMatch[1] ? Number(rangeMatch[1]) : 0;
+      const requestedEnd = rangeMatch[2] ? Number(rangeMatch[2]) : total - 1;
+      const end = Math.min(requestedEnd, total - 1);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+        res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+        return;
+      }
+      const chunk = buffer.subarray(start, end + 1);
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', String(chunk.length));
+      res.end(req.method === 'HEAD' ? undefined : chunk);
+      return;
+    }
+
+    res.setHeader('Content-Length', String(buffer.length));
+    res.end(req.method === 'HEAD' ? undefined : buffer);
   } catch (err) {
     console.error('file fetch failed', err);
     res.status(500).json({ error: 'Failed to fetch file.' });

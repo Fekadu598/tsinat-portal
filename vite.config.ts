@@ -61,9 +61,27 @@ export default defineConfig(() => {
         },
         workbox: {
           navigateFallbackDenylist: [/^\/api\//],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
+          // Precache only the app shell + static assets. Lazy page chunks
+          // (including xlsx) are cached on demand instead of slowing first load.
+          globPatterns: [
+            '**/*.{css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}',
+            'assets/index-*.js',
+            'assets/react-vendor-*.js',
+            'assets/icons-vendor-*.js',
+            'assets/rolldown-runtime-*.js',
+            'registerSW.js',
+          ],
           globIgnores: ['src/assets/**'],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/[A-Za-z0-9._-]+\.js$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'tsinat-lazy-chunks',
+                expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -155,6 +173,24 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
+      },
+    },
+    build: {
+      target: 'es2020',
+      cssMinify: true,
+      chunkSizeWarningLimit: 900,
+      rollupOptions: {
+        output: {
+          // Split stable vendor code into long-lived cacheable chunks so repeat
+          // visits and slow connections only download changed app code.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return;
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react-vendor';
+            if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) return 'icons-vendor';
+            if (/[\\/]node_modules[\\/](motion|framer-motion)[\\/]/.test(id)) return 'motion-vendor';
+            if (/[\\/]node_modules[\\/]xlsx[\\/]/.test(id)) return 'xlsx-vendor';
+          },
+        },
       },
     },
     server: {

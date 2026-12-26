@@ -100,9 +100,21 @@ export async function attachOptionalAuth(
   next: NextFunction
 ): Promise<void> {
   try {
+    // Mobile browsers and native PDF viewers cannot attach Authorization headers
+    // to direct links, so allow a short-lived session token in the query string
+    // for file GET requests (same verification, same access checks downstream).
     const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
+    const allowQueryToken =
+      req.baseUrl === '/api/files' &&
+      (req.method === 'GET' || req.method === 'HEAD');
+    const queryToken =
+      allowQueryToken && typeof req.query.token === 'string'
+        ? req.query.token.trim()
+        : '';
+    const token = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : queryToken;
+    if (token) {
       const payload = verifySessionToken(token);
       if (payload) {
         const db = await ensureStoreReady();

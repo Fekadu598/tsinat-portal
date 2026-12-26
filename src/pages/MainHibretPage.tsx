@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { PDFViewer } from '../components/common/PDFViewer';
 import { useApp } from '../context/AppContext';
-import { fetchAuthorizedFileBlobUrl } from '../services/apiClient';
+import { downloadAuthorizedFile } from '../services/apiClient';
 import type { HibretDocument, MainDocumentCategory } from '../types';
 import { createSamplePdfDataUri, isSafeDocumentUrl } from '../utils/pdfGenerator';
 import { notifySuccess } from '../utils/feedback';
@@ -244,31 +244,11 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
 
   const handleQuickDownload = async (doc: HibretDocument) => {
     if (doc.fileUrl && isSafeDocumentUrl(doc.fileUrl)) {
-      if (doc.fileUrl.startsWith('/api/files/')) {
-        try {
-          const blobUrl = await fetchAuthorizedFileBlobUrl(doc.fileUrl);
-          const a = document.createElement('a');
-          a.href = blobUrl;
-          a.download = doc.fileName || `${doc.docCode.replace(/\//g, '_')}.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => {
-            if (blobUrl.startsWith('blob:')) URL.revokeObjectURL(blobUrl);
-          }, 2000);
-          return;
-        } catch {
-          // fallback below
-        }
-      } else {
-        const a = document.createElement('a');
-        a.href = doc.fileUrl;
-        a.download = doc.fileName || `${doc.docCode.replace(/\//g, '_')}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        return;
-      }
+      const ok = await downloadAuthorizedFile(
+        doc.fileUrl,
+        doc.fileName || `${doc.docCode.replace(/\//g, '_')}.pdf`
+      );
+      if (ok) return;
     }
     const content = `${doc.titleAm}\nመለያ ቁጥር፦ ${doc.docCode}\nቀን፦ ${doc.date}\nአቅራቢ፦ ${doc.submittedBy}\n\n${doc.summaryAm}`;
     const blob = new Blob(['\uFEFF' + content], {

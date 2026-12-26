@@ -103,13 +103,17 @@ const PortalShell: React.FC = () => {
       account.role === 'CHAIRPERSON' ||
       account.role === 'VICE_CHAIRPERSON'
     ) {
+      // Warm the section chunk in the background so first navigation is instant.
+      void import('./pages/MainHibretPage');
       navigateTo('main_hibret');
     } else if (
       account.role === 'COORDINATOR' ||
       account.role === 'NEWS_COMMITTEE_MEMBER'
     ) {
+      void import('./pages/SectorsPage');
       navigateTo('sectors');
     } else {
+      void import('./pages/FamiliesPage');
       navigateTo('families');
     }
   };

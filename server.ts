@@ -23,7 +23,7 @@ export const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(corsMiddleware);
-app.use(compression());
+app.use(compression({ threshold: 512 }));
 app.use('/api/files', express.raw({ type: 'application/octet-stream', limit: '100mb' }));
 app.use(express.json({ limit: '15mb' }));
 
@@ -48,6 +48,20 @@ app.use('/api', (req, res, next) => {
     return;
   }
   void ensureStoreMiddleware(req, res, next);
+});
+
+// Dynamic workspace/public responses must never be served from a stale browser/CDN cache.
+app.use('/api', (req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    (req.path === '/workspace' ||
+      req.path === '/public' ||
+      req.path === '/auth/directory')
+  ) {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+  }
+  next();
 });
 
 // Dedicated self-hosted API routes

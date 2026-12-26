@@ -26,7 +26,7 @@ import { useApp } from '../context/AppContext';
 import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
-import { buildApiUrl, fetchAuthorizedFileBlobUrl, getAuthToken } from '../services/apiClient';
+import { buildApiUrl, downloadAuthorizedFile, getAuthToken, purgeApiCache } from '../services/apiClient';
 import { createSamplePdfDataUri, isSafeDocumentUrl } from '../utils/pdfGenerator';
 import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatBirr, formatBirrAmount, withYePrefix } from '../utils/format';
@@ -475,6 +475,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   // so clean DB state replaces any stale frontend state immediately.
   useEffect(() => {
     if (activeFamilyId !== HIDASE_GHOST_FAMILY_ID) return;
+    void purgeApiCache();
     void refreshWorkspace().catch(() => undefined);
   }, [activeFamilyId, refreshWorkspace]);
 
@@ -569,7 +570,13 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     try {
       clearDismissedGhostMinutes();
       setMinuteModalOpen(false);
+      setMinuteSlot(1);
+      setMinuteTopic('');
+      setMinuteAttendance('');
+      setMinuteComposition('');
+      setMinuteFile(null);
       setPreviewDoc((prev) => (prev && String((prev as any).docCode || '').includes(`FAM-${HIDASE_GHOST_FAMILY_ID}-MIN-`) ? null : prev));
+      await purgeApiCache();
       await refreshWorkspace();
       notifySuccess(translateUi("የሕዳሴ ውይይት መረጃ ተዘምኗል።"));
     } catch (err) {
@@ -582,27 +589,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   const handleDownloadDocument = async (doc: HibretDocument) => {
     if (!doc.fileUrl) return;
     const fileName = doc.fileName || `${doc.docCode}.pdf`;
-    if (doc.fileUrl.startsWith('/api/files/')) {
-      try {
-        const blobUrl = await fetchAuthorizedFileBlobUrl(doc.fileUrl);
-        const anchor = document.createElement('a');
-        anchor.href = blobUrl;
-        anchor.download = fileName;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-      } catch {
-        setPreviewDoc(doc);
-      }
-      return;
-    }
-    const anchor = document.createElement('a');
-    anchor.href = doc.fileUrl;
-    anchor.download = fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
+    const ok = await downloadAuthorizedFile(doc.fileUrl, fileName);
+    if (!ok) setPreviewDoc(doc);
   };
 
   const handleExportFamilyRoster = () => {
