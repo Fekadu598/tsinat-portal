@@ -1692,7 +1692,7 @@ portalRoutes.post(
     }
     const existing = (db.familyMeetingMinutes || []).find((m) => m.familyId === familyId && m.slot === slot);
     if (existing) {
-      // Self-heal stale/ghost slot: if the referenced file blob is missing, allow replacing it.
+      // Self-heal broken slot: if the referenced file blob is missing, allow replacing it.
       const existingFileId = String(existing.fileUrl || '').startsWith('/api/files/')
         ? String(existing.fileUrl).split('/').pop() || ''
         : '';
@@ -1717,7 +1717,7 @@ portalRoutes.post(
         return;
       }
 
-      // Missing blob = broken/ghost record. Remove it so the slot can be re-uploaded.
+      // Missing blob = broken record. Remove it so the slot can be re-uploaded cleanly.
       try {
         await mutateDatabase((db2) => {
           if (!db2.familyMeetingMinutes) db2.familyMeetingMinutes = [];

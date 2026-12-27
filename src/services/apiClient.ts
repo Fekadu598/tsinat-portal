@@ -377,17 +377,6 @@ export async function downloadAuthorizedFile(
   return true;
 }
 
-/** Drop all browser cache entries so stale HTML/JS/API data never resurfaces. */
-export async function purgeApiCache(): Promise<void> {
-  if (typeof caches === 'undefined') return;
-  try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
-  } catch {
-    // Cache Storage unavailable (private mode / unsupported browser)
-  }
-}
-
 function triggerFileDownload(url: string, fileName: string): void {
   const anchor = document.createElement('a');
   anchor.href = url;
