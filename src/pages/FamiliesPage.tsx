@@ -1029,7 +1029,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
             </div>
 
-            {activeFamilyId !== HIDASE_CLEAN_FAMILY_ID ? (
+            {activeFamilyId !== HIDASE_CLEAN_FAMILY_ID && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {Array.from({length:12}, (_,i)=>i+1).map((slot) => {
                 const rec = bySlot.get(slot) as FamilyMeetingMinute | undefined;
@@ -1108,8 +1108,9 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                     )}
                   </div>
                 );
-              ))}
+              })}
             </div>
+            )}
           </section>
         );
       })()}
