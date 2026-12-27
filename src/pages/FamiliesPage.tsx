@@ -26,7 +26,7 @@ import { useApp } from '../context/AppContext';
 import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
-import { downloadAuthorizedFile, purgeApiCache } from '../services/apiClient';
+import { downloadAuthorizedFile } from '../services/apiClient';
 import { createSamplePdfDataUri, isSafeDocumentUrl } from '../utils/pdfGenerator';
 import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatBirr, formatBirrAmount, withYePrefix } from '../utils/format';
@@ -114,7 +114,6 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   const [minuteComposition, setMinuteComposition] = useState('');
   const [minuteFile, setMinuteFile] = useState<File | null>(null);
   const [minuteUploading, setMinuteUploading] = useState(false);
-  const [minuteSyncing, setMinuteSyncing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const isFamilyChair = currentAccount?.role === 'FAMILY_CHAIR';
@@ -384,11 +383,6 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     }
   };
 
-  const HIDASE_CLEAN_FAMILY_ID: FamilyId = 1;
-  const HIDASE_CLEAN_SLOTS = new Set([1, 2, 3]);
-  // Hidase slots 1-3 render ONLY after a fresh, successful /api/workspace fetch.
-  // No localStorage/sessionStorage, mock, seed, or fallback data is ever used.
-  const [hidaseMinutesFresh, setHidaseMinutesFresh] = useState(false);
   const [minuteBusyById, setMinuteBusyById] = useState<Record<string, boolean>>({});
 
   const setMinuteBusy = (id: string, busy: boolean) => {
@@ -401,38 +395,17 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     });
   };
 
-  const getVisibleFamilyMeetingMinutes = (familyId: FamilyId) =>
-    (familyMeetingMinutes || []).filter((m: any) => {
-      if (Number(m.familyId) !== Number(familyId)) return false;
-      if (familyId === HIDASE_CLEAN_FAMILY_ID && HIDASE_CLEAN_SLOTS.has(Number(m.slot))) {
-        if (!hidaseMinutesFresh) return false;
-        return Boolean(
-          m && m.id && typeof m.fileUrl === 'string' && m.fileUrl.trim()
-        );
-      }
-      return true;
-    });
-
-  // Purge stale caches and force a fresh authoritative fetch when viewing Hidase.
-  // Until that fetch succeeds, slots 1-3 are strictly empty (zero fallback data).
-  useEffect(() => {
-    if (activeFamilyId !== HIDASE_CLEAN_FAMILY_ID) return;
-    let cancelled = false;
-    setHidaseMinutesFresh(false);
-    void purgeApiCache().finally(() => {
-      void refreshWorkspace().then((ok) => {
-        if (!cancelled) setHidaseMinutesFresh(Boolean(ok));
-      });
-    });
-    return () => { cancelled = true; };
-  }, [activeFamilyId, refreshWorkspace]);
+  const getFamilyMeetingMinutes = (familyId: FamilyId) =>
+    (familyMeetingMinutes || []).filter(
+      (m: any) => Number(m.familyId) === Number(familyId)
+    );
 
   const handleUploadMinuteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageFamily || submitting || minuteUploading) return;
     if (!minuteFile) { notifyError(translateUi("እባክዎ የቃለ-ጉባኤ ፋይል ይምረጡ።")); return; }
     if (!minuteTopic.trim()) { notifyError(translateUi("የውይይት ርዕስ ያስፈልጋል።")); return; }
-    const slotTaken = getVisibleFamilyMeetingMinutes(activeFamilyId).some((m: any) => m.slot === minuteSlot);
+    const slotTaken = getFamilyMeetingMinutes(activeFamilyId).some((m: any) => Number(m.slot) === minuteSlot);
     if (slotTaken) { notifyError(translateUi("ይህ የውይይት ቁጥር ቀድሞ ተመዝግቧል።")); return; }
     setMinuteUploading(true);
     try {
@@ -446,9 +419,6 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
         file: minuteFile,
       });
       notifySuccess(translateUi("የቤተሰብ ውይይት በተሳካ ሁኔታ ተመዝግቧል።"));
-      // Force a clean re-fetch so the UI reflects authoritative server/workspace state immediately.
-      const ok = await refreshWorkspace().catch(() => false);
-      if (activeFamilyId === HIDASE_CLEAN_FAMILY_ID) setHidaseMinutesFresh(Boolean(ok));
       setMinuteModalOpen(false);
       setMinuteTopic('');
       setMinuteAttendance('');
@@ -467,44 +437,15 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       setMinuteBusy(rec.id, true);
       await deleteFamilyMeetingMinute(activeFamilyId, rec.id);
       notifySuccess(translateUi("የቤተሰብ ውይይት መዝገብ ተሰርዟል።"));
-      const ok = await refreshWorkspace().catch(() => false);
-      if (activeFamilyId === HIDASE_CLEAN_FAMILY_ID) setHidaseMinutesFresh(Boolean(ok));
     } catch (err) {
       const msg = err instanceof Error ? err.message : translateUi("አልተሳካም።");
-      // Even if the server says it's already gone, re-fetch authoritative state.
+      // If the record is already gone on the server, re-sync authoritative state.
       if (/not found|አልተገኘ|404/i.test(msg)) {
-        const ok = await refreshWorkspace().catch(() => false);
-        if (activeFamilyId === HIDASE_CLEAN_FAMILY_ID) setHidaseMinutesFresh(Boolean(ok));
+        await refreshWorkspace().catch(() => undefined);
       }
       notifyError(msg);
     } finally {
       setMinuteBusy(rec.id, false);
-    }
-  };
-
-  const handleResetHidaseMinuteSlots = async () => {
-    if (activeFamilyId !== HIDASE_CLEAN_FAMILY_ID) return;
-    if (!canManageFamily && !isSupervisor) return;
-    const ok = window.confirm(translateUi("የሕዳሴ ቤተሰብ የውይይት 1-3 የተቀሩ የፊት-ገጽ መረጃዎች ይጸዳሉ እና ዳታው እንደገና ይጫናል። ቀጥል?"));
-    if (!ok) return;
-    setMinuteSyncing(true);
-    try {
-      setHidaseMinutesFresh(false);
-      setMinuteModalOpen(false);
-      setMinuteSlot(1);
-      setMinuteTopic('');
-      setMinuteAttendance('');
-      setMinuteComposition('');
-      setMinuteFile(null);
-      setPreviewDoc((prev) => (prev && String((prev as any).docCode || '').includes(`FAM-${HIDASE_CLEAN_FAMILY_ID}-MIN-`) ? null : prev));
-      await purgeApiCache();
-      const fresh = await refreshWorkspace();
-      setHidaseMinutesFresh(Boolean(fresh));
-      notifySuccess(translateUi("የሕዳሴ ውይይት መረጃ ተዘምኗል።"));
-    } catch (err) {
-      notifyError(err instanceof Error ? err.message : translateUi("ዳታውን ማዘመን አልተቻለም።"));
-    } finally {
-      setMinuteSyncing(false);
     }
   };
 
@@ -987,10 +928,10 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
 
       {/* Family Meeting Minutes (1-12) */}
       {(() => {
-        const minutes = getVisibleFamilyMeetingMinutes(activeFamilyId)
+        const minutes = getFamilyMeetingMinutes(activeFamilyId)
           .slice()
-          .sort((a: any,b: any) => a.slot - b.slot);
-        const bySlot = new Map(minutes.map((m: any)=>[m.slot,m]));
+          .sort((a: any,b: any) => Number(a.slot) - Number(b.slot));
+        const bySlot = new Map(minutes.map((m: any)=>[Number(m.slot),m]));
         const canUploadMinutes = canManageFamily; // family chair of this family
         const canReviewMinutes = isSupervisor || (currentAccount?.role === 'COORDINATOR' && currentAccount.sectorId === 'politics');
         const securedCount = minutes.filter((m: any)=>m.isSecured || m.status==='secured').length;
@@ -1008,18 +949,6 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">
                   {translateUi("የተጠበቁ")} {securedCount}/12
                 </span>
-                {(canUploadMinutes || isSupervisor) && activeFamilyId === HIDASE_CLEAN_FAMILY_ID && (
-                  <button
-                    type="button"
-                    onClick={() => void handleResetHidaseMinuteSlots()}
-                    disabled={minuteSyncing}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
-                    title={translateUi("የተቀረ የፊት-ገጽ መረጃ ካለ ያጸዳል እና ከሰርቨር እንደገና ይጭናል")}
-                  >
-                    <RotateCcw className={`h-3.5 w-3.5 ${minuteSyncing ? 'animate-spin' : ''}`} />
-                    <span>{minuteSyncing ? translateUi("በማዘመን ላይ...") : translateUi("ዳታ አዘምን / ጸዳ")}</span>
-                  </button>
-                )}
                 {canUploadMinutes && (
                   <button type="button" onClick={() => { setMinuteSlot(([1,2,3,4,5,6,7,8,9,10,11,12].find(n=>!bySlot.has(n)) as number) || 1); setMinuteDate(todayDate); setMinuteModalOpen(true); }}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover cursor-pointer">
@@ -1029,8 +958,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               </div>
             </div>
 
-            {activeFamilyId !== HIDASE_CLEAN_FAMILY_ID && (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {Array.from({length:12}, (_,i)=>i+1).map((slot) => {
                 const rec = bySlot.get(slot) as FamilyMeetingMinute | undefined;
                 const locked = Boolean(rec && (rec.isSecured || rec.status === 'secured'));
@@ -1110,7 +1038,6 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 );
               })}
             </div>
-            )}
           </section>
         );
       })()}
@@ -1830,7 +1757,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                   <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የውይይት ቁጥር (1–12)")}</label>
                   <select value={minuteSlot} onChange={(e)=>setMinuteSlot(Number(e.target.value))} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
                     {Array.from({length:12},(_,i)=>i+1).map(n => {
-                      const taken = getVisibleFamilyMeetingMinutes(activeFamilyId).some((m:any)=>m.slot===n);
+                      const taken = getFamilyMeetingMinutes(activeFamilyId).some((m:any)=>Number(m.slot)===n);
                       return <option key={n} value={n} disabled={taken}>{'የቤተሰብ ውይይት ' + n + (taken ? translateUi(" (ተመዝግቧል)") : '')}</option>;
                     })}
                   </select>

@@ -148,7 +148,7 @@ interface AppContextValue {
   isLoadingData: boolean;
   toggleTheme: () => void;
   refreshPublicAndDirectory: () => Promise<void>;
-  refreshWorkspace: () => Promise<boolean>;
+  refreshWorkspace: () => Promise<void>;
   bootstrapChairperson: (
     password: string
   ) => Promise<{ ok: boolean; account?: HibretAccount; error?: string }>;
@@ -423,7 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const refreshWorkspace = useCallback(async (): Promise<boolean> => {
+  const refreshWorkspace = useCallback(async () => {
     try {
       const ws = await apiFetch<WorkspacePayload>('/api/workspace');
       setCurrentAccount(ws.account);
@@ -437,32 +437,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setCommitteeNotes(ws.committeeNotes || []);
       setCommittees(ws.committees || []);
       setFamilyActivities(ws.familyActivities || []);
-      // Strictly follow authoritative API minutes; never synthesize or keep
-      // fallback entries for Hidase (family 1) slots 1-3.
-      setFamilyMeetingMinutes(
-        (ws.familyMeetingMinutes || []).filter(
-          (m) =>
-            !(
-              Number(m.familyId) === 1 &&
-              [1, 2, 3].includes(Number(m.slot)) &&
-              (!m.id || typeof m.fileUrl !== 'string' || !m.fileUrl.trim())
-            )
-        )
-      );
+      setFamilyMeetingMinutes(ws.familyMeetingMinutes || []);
       setMembers(ws.members || []);
       setExperienceMedia(ws.experienceMedia || []);
       setForms(ws.forms || EMPTY_FORMS);
       setFormApprovals(ws.formApprovals || {});
-      return true;
     } catch {
-      // Keep session intact across refresh/transient network/CORS/server errors,
-      // but never let stale Hidase slots 1-3 linger when API data is unavailable.
-      setFamilyMeetingMinutes((prev) =>
-        (prev || []).filter(
-          (m) => !(Number(m.familyId) === 1 && [1, 2, 3].includes(Number(m.slot)))
-        )
-      );
-      return false;
+      // Keep session intact across refresh/transient network/CORS/server errors.
+      // Only explicit logout clears auth state.
     }
   }, []);
 
