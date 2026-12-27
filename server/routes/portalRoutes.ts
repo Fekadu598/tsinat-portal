@@ -6,6 +6,7 @@ const HIBRET_FAMILIES_META: Array<{id:number; nameAm:string; meetingDayAm:string
   { id: 4, nameAm: 'በኩር ልጅ ቤተሰብ', meetingDayAm: 'አርብ', meetingTimeAm: '10:00' },
 ];
 import { findLoginTargetByAccountId } from '../authTargets.ts';
+import { hasFamilyDiscussions } from '../config.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { requireAuth, requireSupervisor } from '../middleware.ts';
 import { deriveForm4Payment } from '../seed.ts';
@@ -246,6 +247,7 @@ portalRoutes.get('/workspace', requireAuth, async (req: AuthenticatedRequest, re
       acc.role === 'NEWS_COMMITTEE_MEMBER' ? [] : db.experienceMedia;
 
     const familyMeetingMinutes = (db.familyMeetingMinutes || []).filter((m) => {
+      if (!hasFamilyDiscussions(Number(m.familyId))) return false;
       if (supervisor) return true;
       if (acc.role === 'COORDINATOR' && acc.sectorId === 'politics') return true;
       if ((acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER') && acc.familyId) {
@@ -1645,6 +1647,10 @@ portalRoutes.post(
   async (req: AuthenticatedRequest, res) => {
     const acc = req.account!;
     const familyId = Number(req.params.familyId);
+    if (!hasFamilyDiscussions(familyId)) {
+      res.status(404).json({ error: 'የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።' });
+      return;
+    }
     if (![1,2,3,4].includes(familyId) || !canUploadFamilyMinutes(acc, familyId)) {
       res.status(403).json({ error: 'የዚህ ቤተሰብ የውይይት ቃለ-ጉባኤ የመጫን ፈቃድ የለዎትም።' });
       return;
@@ -1784,6 +1790,10 @@ portalRoutes.patch(
     const acc = req.account!;
     const familyId = Number(req.params.familyId);
     const id = String(req.params.id || '');
+    if (!hasFamilyDiscussions(familyId)) {
+      res.status(404).json({ error: 'የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።' });
+      return;
+    }
     if (![1,2,3,4].includes(familyId)) {
       res.status(400).json({ error: 'የቤተሰብ መለያ ትክክል አይደለም።' });
       return;
@@ -1832,6 +1842,10 @@ portalRoutes.delete(
     const acc = req.account!;
     const familyId = Number(req.params.familyId);
     const id = String(req.params.id || '');
+    if (!hasFamilyDiscussions(familyId)) {
+      res.status(404).json({ error: 'የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።' });
+      return;
+    }
     if (![1,2,3,4].includes(familyId) || !(canUploadFamilyMinutes(acc, familyId) || canReviewFamilyMinutes(acc))) {
       res.status(403).json({ error: 'የዚህን የቤተሰብ ውይይት ለመሰረዝ ፈቃድ የለዎትም።' });
       return;

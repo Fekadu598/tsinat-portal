@@ -5,6 +5,7 @@
   useEffect,
   useState,
 } from 'react';
+import { hasFamilyDiscussionSection } from '../data/hibretUiMetadata';
 import { apiFetch, getAuthToken, readStoredAuthAccount, setAuthToken, setStoredAuthAccount } from '../services/apiClient';
 import type {
   FamilyMeetingMinute,
@@ -437,7 +438,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setCommitteeNotes(ws.committeeNotes || []);
       setCommittees(ws.committees || []);
       setFamilyActivities(ws.familyActivities || []);
-      setFamilyMeetingMinutes(ws.familyMeetingMinutes || []);
+      setFamilyMeetingMinutes(
+        (ws.familyMeetingMinutes || []).filter((m) =>
+          hasFamilyDiscussionSection(m.familyId)
+        )
+      );
       setMembers(ws.members || []);
       setExperienceMedia(ws.experienceMedia || []);
       setForms(ws.forms || EMPTY_FORMS);
@@ -892,6 +897,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const uploadFamilyMeetingMinute: AppContextValue['uploadFamilyMeetingMinute'] = async (input) => {
+    if (!hasFamilyDiscussionSection(input.familyId)) {
+      throw new Error('የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።');
+    }
     const uploaded = await uploadFileToServer(input.file, { allowAnyType: true });
     await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${input.familyId}/meeting-minutes`, {
       method: 'POST',
@@ -912,6 +920,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const reviewFamilyMeetingMinute: AppContextValue['reviewFamilyMeetingMinute'] = async (familyId, id) => {
+    if (!hasFamilyDiscussionSection(familyId)) {
+      throw new Error('የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።');
+    }
     await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${familyId}/meeting-minutes/${id}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ secure: true }),
@@ -920,6 +931,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const deleteFamilyMeetingMinute: AppContextValue['deleteFamilyMeetingMinute'] = async (familyId, id) => {
+    if (!hasFamilyDiscussionSection(familyId)) {
+      throw new Error('የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።');
+    }
     await apiFetch(`/api/families/${familyId}/meeting-minutes/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });

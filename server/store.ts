@@ -1,7 +1,7 @@
 ﻿import fs from 'fs';
 import path from 'path';
 import { ensureLoginTargetAccounts, LOGIN_TARGETS } from './authTargets.ts';
-import { DATA_DIR, DB_FILE_PATH, UPLOADS_DIR } from './config.ts';
+import { DATA_DIR, DB_FILE_PATH, hasFamilyDiscussions, UPLOADS_DIR } from './config.ts';
 import { ensurePgSchema, hasPostgresConnection, sql, withPgRetry } from './pg.ts';
 import { hashPasscodeCached, hashPassword } from './security.ts';
 import { buildForm4Rows, buildInitialDatabase } from './seed.ts';
@@ -38,14 +38,49 @@ function applyEnvOverrides(db: PortalDatabase): PortalDatabase {
   return db;
 }
 
-function normalizeDb(db: PortalDatabase): { db: PortalDatabase; changed: boolean } {
+interface RemovedMinuteFile {
+  id: string;
+  storedName: string;
+}
+
+function normalizeDb(db: PortalDatabase): {
+  db: PortalDatabase;
+  changed: boolean;
+  removedFiles: RemovedMinuteFile[];
+} {
   let changed = false;
+  const removedFiles: RemovedMinuteFile[] = [];
   if (!db.callAnnouncements) { db.callAnnouncements = []; changed = true; }
   if (!db.committeeNotes) { db.committeeNotes = []; changed = true; }
   if (!db.committees) { db.committees = []; changed = true; }
   if (!db.files) { db.files = []; changed = true; }
   if (!db.forms.form8) { db.forms.form8 = []; changed = true; }
   if (!db.familyMeetingMinutes) { db.familyMeetingMinutes = []; changed = true; }
+  // Permanently remove discussion records (and their file blobs) for families
+  // without a discussion section so no stale entries survive a reload.
+  if (db.familyMeetingMinutes.length > 0) {
+    const removedIds = new Set<string>();
+    const keptMinutes = db.familyMeetingMinutes.filter((m) => {
+      if (hasFamilyDiscussions(Number(m.familyId))) return true;
+      const fileUrl = String(m.fileUrl || '');
+      if (fileUrl.startsWith('/api/files/')) removedIds.add(fileUrl.split('/').pop() || '');
+      return false;
+    });
+    if (keptMinutes.length !== db.familyMeetingMinutes.length) {
+      db.familyMeetingMinutes = keptMinutes;
+      changed = true;
+    }
+    if (removedIds.size > 0) {
+      const beforeFiles = db.files.length;
+      for (const file of db.files) {
+        if (removedIds.has(file.id)) {
+          removedFiles.push({ id: file.id, storedName: file.storedName });
+        }
+      }
+      db.files = db.files.filter((f) => !removedIds.has(f.id));
+      if (db.files.length !== beforeFiles) changed = true;
+    }
+  }
   if (!Array.isArray(db.familyActivities)) { db.familyActivities = []; changed = true; }
   if (!Array.isArray(db.members)) { db.members = []; changed = true; }
   if (!Array.isArray(db.experienceMedia)) { db.experienceMedia = []; changed = true; }
@@ -129,7 +164,17 @@ function normalizeDb(db: PortalDatabase): { db: PortalDatabase; changed: boolean
 
   const loginChanged = ensureLoginTargetAccounts(db as any);
   if (loginChanged) changed = true;
-  return { db, changed };
+  return { db, changed, removedFiles };
+}
+
+async function cleanupRemovedMinuteFiles(files: RemovedMinuteFile[]): Promise<void> {
+  for (const file of files) {
+    try {
+      await deletePortalFile(file.id, file.storedName);
+    } catch (err) {
+      console.warn('[store] removed-minute file cleanup failed', file.id, err);
+    }
+  }
 }
 
 async function persistDb(db: PortalDatabase): Promise<void> {
@@ -172,6 +217,7 @@ async function loadPostgresDb(): Promise<PortalDatabase> {
     const normalized = normalizeDb(db);
     db = normalized.db;
     shouldPersist = normalized.changed;
+    await cleanupRemovedMinuteFiles(normalized.removedFiles);
   } else {
     db = buildInitialDatabase() as any;
     ensureLoginTargetAccounts(db as any);
@@ -209,6 +255,7 @@ export async function ensureStoreReady(): Promise<PortalDatabase> {
         const normalized = normalizeDb(local);
         db = normalized.db;
         shouldPersist = normalized.changed;
+        await cleanupRemovedMinuteFiles(normalized.removedFiles);
       } else {
         db = buildInitialDatabase() as any;
         ensureLoginTargetAccounts(db as any);

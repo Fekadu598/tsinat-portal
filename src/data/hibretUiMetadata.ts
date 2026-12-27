@@ -15,6 +15,13 @@ export const HIBRET_FAMILIES_META: HibretFamilyMeta[] = [
   { id: 4, nameAm: 'የበኩር ልጅ ቤተሰብ', chairpersonAm: 'ላቀው ሙሉጌታ ኪ/ማርያም', chairpersonPhone: '+251-913192495', meetingDayAm: '', meetingTimeAm: '', meetingPlaceAm: '' },
 ];
 
+/** Families that have the "የቤተሰብ ውይይት" discussion storage section. */
+export const FAMILIES_WITH_DISCUSSIONS: readonly FamilyId[] = [2, 3, 4];
+
+export function hasFamilyDiscussionSection(familyId: FamilyId | number): boolean {
+  return FAMILIES_WITH_DISCUSSIONS.includes(Number(familyId) as FamilyId);
+}
+
 export const HIBRET_SECTORS_META: HibretSectorMeta[] = [
   {
     id: 'politics',

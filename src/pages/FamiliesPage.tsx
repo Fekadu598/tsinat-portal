@@ -24,7 +24,7 @@ import {
 import { FamilyMeetingMinutes } from '../components/families/FamilyMeetingMinutes';
 import { PDFViewer } from '../components/common/PDFViewer';
 import { useApp } from '../context/AppContext';
-import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
+import { HIBRET_FAMILIES_META, hasFamilyDiscussionSection } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
 import { downloadAuthorizedFile } from '../services/apiClient';
@@ -128,6 +128,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     }
     return selectedFamilyId;
   }, [isFamilyChair, isMember, currentAccount, selectedFamilyId]);
+  const discussionEnabled = hasFamilyDiscussionSection(activeFamilyId);
   const activeFamilyChair =
     isFamilyChair && currentAccount?.familyId === activeFamilyId
       ? currentAccount
@@ -396,14 +397,16 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     });
   };
 
-  const getFamilyMeetingMinutes = (familyId: FamilyId) =>
-    (familyMeetingMinutes || []).filter(
+  const getFamilyMeetingMinutes = (familyId: FamilyId) => {
+    if (!hasFamilyDiscussionSection(familyId)) return [];
+    return (familyMeetingMinutes || []).filter(
       (m: any) => Number(m.familyId) === Number(familyId)
     );
+  };
 
   const handleUploadMinuteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canManageFamily || submitting || minuteUploading) return;
+    if (!discussionEnabled || !canManageFamily || submitting || minuteUploading) return;
     if (!minuteFile) { notifyError(translateUi("እባክዎ የቃለ-ጉባኤ ፋይል ይምረጡ።")); return; }
     if (!minuteTopic.trim()) { notifyError(translateUi("የውይይት ርዕስ ያስፈልጋል።")); return; }
     const slotTaken = getFamilyMeetingMinutes(activeFamilyId).some((m: any) => Number(m.slot) === minuteSlot);
@@ -433,6 +436,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   };
 
   const handleDeleteMeetingMinute = async (rec: FamilyMeetingMinute) => {
+    if (!discussionEnabled) return;
     if (!window.confirm(translateUi("ይህን የቤተሰብ ውይይት መዝገብ ሰርዝ?"))) return;
     try {
       setMinuteBusy(rec.id, true);
@@ -451,6 +455,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
   };
 
   const handleReviewMeetingMinute = async (rec: FamilyMeetingMinute) => {
+    if (!discussionEnabled) return;
     try {
       await reviewFamilyMeetingMinute(activeFamilyId, rec.id);
       notifySuccess(translateUi("የቤተሰብ ውይይት ቃለ-ጉባኤ ተገምግሞ ተቆልፏል።"));
@@ -936,28 +941,30 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       </section>
 
 
-      {/* Family Meeting Minutes (1-12) — shared implementation for all families */}
-      <FamilyMeetingMinutes
-        familyId={activeFamilyId}
-        minutes={getFamilyMeetingMinutes(activeFamilyId)}
-        todayDate={todayDate}
-        canUpload={canManageFamily}
-        canReview={
-          isSupervisor ||
-          (currentAccount?.role === 'COORDINATOR' &&
-            currentAccount.sectorId === 'politics')
-        }
-        busyById={minuteBusyById}
-        onStartUpload={(slot, meetingDate) => {
-          setMinuteSlot(slot);
-          setMinuteDate(meetingDate);
-          setMinuteModalOpen(true);
-        }}
-        onPreview={setPreviewDoc}
-        onDownload={(doc) => void handleDownloadDocument(doc)}
-        onReview={(rec) => void handleReviewMeetingMinute(rec)}
-        onDelete={(rec) => void handleDeleteMeetingMinute(rec)}
-      />
+      {/* Family Meeting Minutes (1-12) — only for families with discussion storage */}
+      {discussionEnabled && (
+        <FamilyMeetingMinutes
+          familyId={activeFamilyId}
+          minutes={getFamilyMeetingMinutes(activeFamilyId)}
+          todayDate={todayDate}
+          canUpload={canManageFamily}
+          canReview={
+            isSupervisor ||
+            (currentAccount?.role === 'COORDINATOR' &&
+              currentAccount.sectorId === 'politics')
+          }
+          busyById={minuteBusyById}
+          onStartUpload={(slot, meetingDate) => {
+            setMinuteSlot(slot);
+            setMinuteDate(meetingDate);
+            setMinuteModalOpen(true);
+          }}
+          onPreview={setPreviewDoc}
+          onDownload={(doc) => void handleDownloadDocument(doc)}
+          onReview={(rec) => void handleReviewMeetingMinute(rec)}
+          onDelete={(rec) => void handleDeleteMeetingMinute(rec)}
+        />
+      )}
       {/* Family Activities & Documents */}
       <div
         className={`grid grid-cols-1 gap-6 ${
@@ -1657,7 +1664,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
       )}
 
       {/* Family Meeting Minute Modal */}
-      {minuteModalOpen && canManageFamily && (
+      {discussionEnabled && minuteModalOpen && canManageFamily && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" onClick={() => !minuteUploading && setMinuteModalOpen(false)}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg overflow-hidden rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark shadow-2xl">
             <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />

@@ -42,6 +42,13 @@ export const SESSION_SECRET: string = (() => {
 
 export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
+/** Families that have the "የቤተሰብ ውይይት" discussion storage section. */
+export const FAMILIES_WITH_DISCUSSIONS: readonly number[] = [2, 3, 4];
+
+export function hasFamilyDiscussions(familyId: number): boolean {
+  return FAMILIES_WITH_DISCUSSIONS.includes(Number(familyId));
+}
+
 export const ALLOWED_ORIGINS: string[] = Array.from(
   new Set(
     (process.env.ALLOWED_ORIGINS || '')
