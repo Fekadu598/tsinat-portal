@@ -49,6 +49,18 @@ export function hasFamilyDiscussions(familyId: number): boolean {
   return FAMILIES_WITH_DISCUSSIONS.includes(Number(familyId));
 }
 
+/** Families with "የቤተሰብ እጅት ማስቀመጫ ቦታዎች" (2 open contribution storage slots). */
+export const FAMILIES_WITH_CONTRIBUTION_SLOTS: readonly number[] = [1];
+export const CONTRIBUTION_SLOT_NUMBERS: readonly number[] = [1, 2];
+
+export function hasFamilyContributionSlots(familyId: number): boolean {
+  return FAMILIES_WITH_CONTRIBUTION_SLOTS.includes(Number(familyId));
+}
+
+export function isValidContributionSlot(slot: number): boolean {
+  return CONTRIBUTION_SLOT_NUMBERS.includes(Number(slot));
+}
+
 export const ALLOWED_ORIGINS: string[] = Array.from(
   new Set(
     (process.env.ALLOWED_ORIGINS || '')

@@ -24,8 +24,13 @@ import {
 import { FamilyMeetingMinutes } from '../components/families/FamilyMeetingMinutes';
 import { PDFViewer } from '../components/common/PDFViewer';
 import { useApp } from '../context/AppContext';
-import { HIBRET_FAMILIES_META, hasFamilyDiscussionSection } from '../data/hibretUiMetadata';
-import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
+import {
+  CONTRIBUTION_SLOT_NUMBERS,
+  HIBRET_FAMILIES_META,
+  hasFamilyContributionSection,
+  hasFamilyDiscussionSection,
+} from '../data/hibretUiMetadata';
+import type { FamilyId, FamilyMeetingMinute, FamilyContributionSlot, HibretDocument, MemberProfile } from '../types';
 import { exportRowsToCsv } from '../utils/csvExport';
 import { downloadAuthorizedFile } from '../services/apiClient';
 import { createSamplePdfDataUri, isSafeDocumentUrl } from '../utils/pdfGenerator';
@@ -59,6 +64,9 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     approveDocument,
     deleteDocument,
     refreshWorkspace,
+    addContributionSlot,
+    getContributionSlot: getContributionSlotFromCtx,
+    removeContributionSlot: removeContributionSlotFromCtx,
   } = useApp();
 
   const [selectedFamilyId, setSelectedFamilyId] = useState<FamilyId>(1);
@@ -469,6 +477,64 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
     const fileName = doc.fileName || `${doc.docCode}.pdf`;
     const ok = await downloadAuthorizedFile(doc.fileUrl, fileName);
     if (!ok) setPreviewDoc(doc);
+  };
+
+  const openUploadContributionSlot = (slot: number) => {
+    if (!hasFamilyContributionSection(activeFamilyId) || !canManageFamily) return;
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'application/pdf,image/*,.doc,.docx';
+    fileInput.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const uploaded = await uploadFileToServer(file, { allowAnyType: true });
+        await addContributionSlot(activeFamilyId, slot, uploaded.fileName || '', '', {
+          fileUrl: uploaded.url,
+          fileName: uploaded.fileName,
+          fileMimeType: uploaded.mimeType,
+          fileSizeBytes: uploaded.sizeBytes,
+          sha256: uploaded.sha256,
+        });
+        notifySuccess(translateUi("የቤተሰብ እጅት ቦታ ተሞልቷል።"));
+      } catch (err) {
+        notifyError(err instanceof Error ? err.message : translateUi("ፋይል በተለው ማስቀመጫ አልተቻለም።"));
+      }
+    };
+    fileInput.click();
+  };
+
+  const previewContributionSlot = (rec: FamilyContributionSlot) => {
+    const preview: HibretDocument = {
+      id: rec.id,
+      docCode: `CFS-${rec.slot}`,
+      titleAm: rec.titleAm || rec.fileName || `የቤተሰብ እጅት ${rec.slot}`,
+      category: 'ቃለ-ጉባኤዎች',
+      scope: 'FAMILY',
+      familyId: rec.familyId,
+      date: rec.uploadedAt?.slice(0, 10) || todayDate,
+      submittedBy: rec.uploadedByName || '',
+      summaryAm: rec.notesAm || '',
+      fileUrl: rec.fileUrl,
+      fileName: rec.fileName,
+      status: 'APPROVED',
+    };
+    setPreviewDoc(preview);
+  };
+
+  const downloadContributionSlot = async (rec: FamilyContributionSlot) => {
+    if (!rec.fileUrl) return;
+    const ok = await downloadAuthorizedFile(rec.fileUrl, rec.fileName || `የቤተሰብ-እጅት-${rec.slot}`);
+    if (!ok) previewContributionSlot(rec);
+  };
+
+  const removeContributionSlot = async (familyId: FamilyId, slot: number) => {
+    try {
+      await removeContributionSlotFromCtx(familyId, slot);
+      notifySuccess(translateUi("የቤተሰብ እጅት ቦታ ጸድቷል።"));
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : translateUi("አልተሳካም።"));
+    }
   };
 
   const handleExportFamilyRoster = () => {
@@ -965,6 +1031,102 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           onDelete={(rec) => void handleDeleteMeetingMinute(rec)}
         />
       )}
+      {/* Family Contribution Storage Slots (ሕዳሴ only, 2 open slots) */}
+      {hasFamilyContributionSection(activeFamilyId) && (
+        <section className="mt-6 rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-5 shadow-sm">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-primary dark:text-brand-primary-light">
+                ክፍት ቦታዎች
+              </p>
+              <h2 className="mt-1 font-display text-lg font-bold text-ink-light dark:text-ink-dark">
+                የቤተሰብ እጅት ማስቀመጫ ቦታዎች
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted-light dark:text-ink-muted-dark">
+                ለሕዳሴ ቤተሰብ ሁለት ክፍት ቦታዎች፤ ፋይል በመጫን መሙላትና ማጽዳት ይቻላል።
+              </p>
+            </div>
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
+              {CONTRIBUTION_SLOT_NUMBERS.filter((slot) => {
+                const rec = getContributionSlotFromCtx(activeFamilyId, slot);
+                return Boolean(rec?.fileUrl || rec?.titleAm || rec?.notesAm);
+              }).length}
+              /{CONTRIBUTION_SLOT_NUMBERS.length} ተሞልተዋል
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {CONTRIBUTION_SLOT_NUMBERS.map((slot) => {
+              const rec = getContributionSlotFromCtx(activeFamilyId, slot);
+              const hasContent = Boolean(rec?.fileUrl || rec?.titleAm || rec?.notesAm);
+              const cardTone = hasContent
+                ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/10"
+                : "border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900/40";
+              const badgeTone = hasContent
+                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+
+              return (
+                <div key={slot} className={`rounded-[var(--radius-control)] border p-4 ${cardTone}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-ink-light dark:text-ink-dark">
+                        {translateUi("የቤተሰብ እጅት")} {slot}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
+                        {hasContent
+                          ? rec?.fileName || rec?.titleAm || translateUi("ፋይል ተመዝግቧል")
+                          : translateUi("ክፍት ቦታ — ገና አልተመዘገበም")}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
+                      {hasContent ? <Lock className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                      {hasContent ? translateUi("ተሞልቷል") : translateUi("ባዶ")}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {hasContent && rec?.fileUrl && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => previewContributionSlot(rec)}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                          <Eye className="h-3 w-3" /> {translateUi("ክፈት / አንብብ")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void downloadContributionSlot(rec)}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                          <Download className="h-3 w-3" /> {translateUi("አውርድ")}
+                        </button>
+                      </>
+                    )}
+                    {canManageFamily && !hasContent && (
+                      <button
+                        type="button"
+                        onClick={() => openUploadContributionSlot(slot)}
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                        <Upload className="h-3 w-3" /> {translateUi("ፋይል ጫን")}
+                      </button>
+                    )}
+                    {canManageFamily && hasContent && (
+                      <button
+                        type="button"
+                        onClick={() => void removeContributionSlot(activeFamilyId, slot)}
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-red-200 dark:border-red-900 px-2.5 py-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer">
+                        <Trash2 className="h-3 w-3" /> {translateUi("ቦታውን አጽዳ")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Family Activities & Documents */}
       <div
         className={`grid grid-cols-1 gap-6 ${

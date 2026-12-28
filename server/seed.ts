@@ -54,6 +54,10 @@ export function buildInitialDatabase(): PortalDatabase {
     sectorTasks: [],
     familyActivities: [],
     familyMeetingMinutes: [],
+    familyContributionSlots: [
+      { id: 'cfs_1_1', familyId: 1, slot: 1, titleAm: '', notesAm: '' },
+      { id: 'cfs_1_2', familyId: 1, slot: 2, titleAm: '', notesAm: '' },
+    ],
     members: [],
     experienceMedia: [],
     committees: [],

@@ -18,8 +18,17 @@ export const HIBRET_FAMILIES_META: HibretFamilyMeta[] = [
 /** Families that have the "የቤተሰብ ውይይት" discussion storage section. */
 export const FAMILIES_WITH_DISCUSSIONS: readonly FamilyId[] = [2, 3, 4];
 
+/** Families with the "የቤተሰብ እጅት ማስቀመጫ ቦታዎች" section (ሕዳሴ only). */
+export const FAMILIES_WITH_CONTRIBUTION_SLOTS: readonly FamilyId[] = [1];
+/** Slot numbers for family contribution storage (1-2). */
+export const CONTRIBUTION_SLOT_NUMBERS: readonly number[] = [1, 2];
+
 export function hasFamilyDiscussionSection(familyId: FamilyId | number): boolean {
   return FAMILIES_WITH_DISCUSSIONS.includes(Number(familyId) as FamilyId);
+}
+
+export function hasFamilyContributionSection(familyId: FamilyId | number): boolean {
+  return FAMILIES_WITH_CONTRIBUTION_SLOTS.includes(Number(familyId) as FamilyId);
 }
 
 export const HIBRET_SECTORS_META: HibretSectorMeta[] = [

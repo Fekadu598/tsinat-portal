@@ -261,6 +261,23 @@ export interface FamilyMeetingMinute {
   isSecured: boolean;
   status: 'draft' | 'secured';
 }
+
+export interface FamilyContributionSlot {
+  id: string;
+  familyId: FamilyId;
+  slot: number; // 1-2
+  titleAm: string;
+  notesAm: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileMimeType?: string;
+  fileSizeBytes?: number;
+  sha256?: string;
+  uploadedById?: string;
+  uploadedByName?: string;
+  uploadedByRole?: HibretRole;
+  uploadedAt?: string;
+}
 // Official Forms 1 to 8 for Organization Sector
 export interface FormApprovalStatus {
   approved: boolean;

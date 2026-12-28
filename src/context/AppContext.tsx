@@ -15,6 +15,7 @@ import type {
   CoordinatorSectorId,
   ExperienceMediaItem,
   FamilyActivity,
+  FamilyContributionSlot,
   FamilyId,
   Form1Row,
   Form2Row,
@@ -103,6 +104,7 @@ interface WorkspacePayload {
   committees: CommitteeRegistryItem[];
   familyActivities: FamilyActivity[];
   familyMeetingMinutes: FamilyMeetingMinute[];
+  familyContributionSlots: FamilyContributionSlot[];
   members: MemberProfile[];
   experienceMedia: ExperienceMediaItem[];
   forms: OfficialFormsState;
@@ -138,6 +140,7 @@ interface AppContextValue {
   committees: CommitteeRegistryItem[];
   familyActivities: FamilyActivity[];
   familyMeetingMinutes: FamilyMeetingMinute[];
+  familyContributionSlots: FamilyContributionSlot[];
   members: MemberProfile[];
   experienceMedia: ExperienceMediaItem[];
   forms: OfficialFormsState;
@@ -204,6 +207,9 @@ interface AppContextValue {
     personalPlan?: string;
     avatarUrl?: string | null;
   }) => Promise<void>;
+  addContributionSlot: (familyId: FamilyId, slot: number, titleAm: string, notesAm: string, fileMeta?: { fileUrl?: string; fileName?: string; fileMimeType?: string; fileSizeBytes?: number; sha256?: string }) => Promise<{ ok: boolean }>;
+  getContributionSlot: (familyId: FamilyId, slot: number) => FamilyContributionSlot | undefined;
+  removeContributionSlot: (familyId: FamilyId, slot: number) => Promise<void>;
   changePin: (
     currentPassword: string,
     newPassword: string
@@ -383,6 +389,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [committees, setCommittees] = useState<CommitteeRegistryItem[]>([]);
   const [familyActivities, setFamilyActivities] = useState<FamilyActivity[]>([]);
   const [familyMeetingMinutes, setFamilyMeetingMinutes] = useState<FamilyMeetingMinute[]>([]);
+  const [familyContributionSlots, setFamilyContributionSlots] = useState<FamilyContributionSlot[]>([]);
   const [members, setMembers] = useState<MemberProfile[]>([]);
   const [experienceMedia, setExperienceMedia] = useState<ExperienceMediaItem[]>([]);
   const [forms, setForms] = useState<OfficialFormsState>(EMPTY_FORMS);
@@ -443,6 +450,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           hasFamilyDiscussionSection(m.familyId)
         )
       );
+      setFamilyContributionSlots(ws.familyContributionSlots || []);
       setMembers(ws.members || []);
       setExperienceMedia(ws.experienceMedia || []);
       setForms(ws.forms || EMPTY_FORMS);
@@ -1106,6 +1114,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         committees,
         familyActivities,
         familyMeetingMinutes,
+        familyContributionSlots,
         members,
         experienceMedia,
         forms,
@@ -1167,6 +1176,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         batchApproveFormRows,
         batchDeleteFormRows,
         deleteFormRow,
+        addContributionSlot: async (familyId: FamilyId, slot: number, titleAm: string, notesAm: string, fileMeta?: { fileUrl?: string; fileName?: string; fileMimeType?: string; fileSizeBytes?: number; sha256?: string }) => {
+          const res = await apiFetch<{ ok: boolean }>(`/api/families/${familyId}/contribution-slots/${slot}`, {
+            method: 'POST',
+            body: JSON.stringify({
+              titleAm,
+              notesAm,
+              ...(fileMeta || {}),
+            }),
+          });
+          await refreshWorkspace();
+          return res;
+        },
+        getContributionSlot: (familyId: FamilyId, slot: number) => {
+          return (familyContributionSlots || []).find((s) => s.familyId === familyId && s.slot === slot);
+        },
+        removeContributionSlot: async (familyId: FamilyId, slot: number) => {
+          await apiFetch(`/api/families/${familyId}/contribution-slots/${slot}`, {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+          await refreshWorkspace();
+        },
       }}
     >
       {children}
