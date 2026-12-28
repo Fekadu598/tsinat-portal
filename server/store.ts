@@ -1,7 +1,7 @@
 ﻿import fs from 'fs';
 import path from 'path';
 import { ensureLoginTargetAccounts, LOGIN_TARGETS } from './authTargets.ts';
-import { CONTRIBUTION_SLOT_NUMBERS, DATA_DIR, DB_FILE_PATH, FAMILIES_WITH_CONTRIBUTION_SLOTS, hasFamilyDiscussions, isValidContributionSlot, UPLOADS_DIR } from './config.ts';
+import { DATA_DIR, DB_FILE_PATH, hasFamilyDiscussions, UPLOADS_DIR } from './config.ts';
 import { ensurePgSchema, hasPostgresConnection, sql, withPgRetry } from './pg.ts';
 import { hashPasscodeCached, hashPassword } from './security.ts';
 import { buildForm4Rows, buildInitialDatabase } from './seed.ts';
@@ -56,62 +56,49 @@ function normalizeDb(db: PortalDatabase): {
   if (!db.files) { db.files = []; changed = true; }
   if (!db.forms.form8) { db.forms.form8 = []; changed = true; }
   if (!db.familyMeetingMinutes) { db.familyMeetingMinutes = []; changed = true; }
-  // Keep only the 2 contribution storage slots for ሕዳሴ (family 1).
-  // Rebuild from a clean allow-list so no ghost or pre-populated data survives a reload.
-  const previousSlots = Array.isArray(db.familyContributionSlots) ? db.familyContributionSlots : [];
-  const keptSlots = previousSlots
-    .filter((s) =>
-      FAMILIES_WITH_CONTRIBUTION_SLOTS.includes(Number(s.familyId)) &&
-      isValidContributionSlot(Number(s.slot))
-    )
-    .map((s) => {
-      const familyId = Number(s.familyId) as 1;
-      const slot = Number(s.slot);
-      return {
-        id: `cfs_${familyId}_${slot}`,
-        familyId,
-        slot,
-        titleAm: typeof s.titleAm === 'string' ? s.titleAm : '',
-        notesAm: typeof s.notesAm === 'string' ? s.notesAm : '',
-        ...(typeof s.fileUrl === 'string' && s.fileUrl.startsWith('/api/files/')
-          ? {
-              fileUrl: s.fileUrl,
-              fileName: typeof s.fileName === 'string' ? s.fileName : undefined,
-              fileMimeType: typeof s.fileMimeType === 'string' ? s.fileMimeType : undefined,
-              fileSizeBytes: typeof s.fileSizeBytes === 'number' ? s.fileSizeBytes : undefined,
-              sha256: typeof s.sha256 === 'string' ? s.sha256 : undefined,
-              uploadedById: typeof s.uploadedById === 'string' ? s.uploadedById : undefined,
-              uploadedByName: typeof s.uploadedByName === 'string' ? s.uploadedByName : undefined,
-              uploadedByRole: s.uploadedByRole,
-              uploadedAt: typeof s.uploadedAt === 'string' ? s.uploadedAt : undefined,
-            }
-          : {}),
-      };
-    });
-  const normalizedSlots = FAMILIES_WITH_CONTRIBUTION_SLOTS.flatMap((familyId) =>
-    CONTRIBUTION_SLOT_NUMBERS.map((slot) => {
-      const existing = keptSlots.find((s) => s.familyId === familyId && s.slot === slot);
-      return existing ?? { id: `cfs_${familyId}_${slot}`, familyId: familyId as 1, slot, titleAm: '', notesAm: '' };
-    })
-  );
-  if (
-    previousSlots.length !== normalizedSlots.length ||
-    normalizedSlots.some((s, i) => JSON.stringify(s) !== JSON.stringify(previousSlots[i]))
-  ) {
-    db.familyContributionSlots = normalizedSlots;
-    changed = true;
-  }
-  // Permanently remove discussion records (and their file blobs) for families
-  // without a discussion section so no stale entries survive a reload.
+  // Keep only valid discussion records (slots 1-12 for families with a discussion
+  // section), deduplicating by (familyId, slot) and cleaning up orphaned file blobs
+  // so no ghost or stale entries survive a reload.
   if (db.familyMeetingMinutes.length > 0) {
     const removedIds = new Set<string>();
-    const keptMinutes = db.familyMeetingMinutes.filter((m) => {
-      if (hasFamilyDiscussions(Number(m.familyId))) return true;
+    const collectFileId = (m: PortalDatabase['familyMeetingMinutes'][number]) => {
       const fileUrl = String(m.fileUrl || '');
       if (fileUrl.startsWith('/api/files/')) removedIds.add(fileUrl.split('/').pop() || '');
-      return false;
+    };
+    const score = (m: PortalDatabase['familyMeetingMinutes'][number]) =>
+      Number(Boolean(m.fileUrl)) * 2 +
+      Number(Boolean(m.discussionTopic)) +
+      Number(Boolean(m.isSecured));
+    const bestBySlot = new Map<string, PortalDatabase['familyMeetingMinutes'][number]>();
+    for (const m of db.familyMeetingMinutes) {
+      const familyId = Number(m.familyId);
+      const slot = Number(m.slot);
+      if (
+        !hasFamilyDiscussions(familyId) ||
+        !Number.isInteger(slot) ||
+        slot < 1 ||
+        slot > 12
+      ) {
+        collectFileId(m);
+        continue;
+      }
+      const key = `${familyId}:${slot}`;
+      const prev = bestBySlot.get(key);
+      if (!prev || score(m) > score(prev)) {
+        if (prev) collectFileId(prev);
+        bestBySlot.set(key, m);
+      } else {
+        collectFileId(m);
+      }
+    }
+    const keptMinutes = Array.from(bestBySlot.values()).sort((a, b) => {
+      const familyDiff = Number(a.familyId) - Number(b.familyId);
+      return familyDiff !== 0 ? familyDiff : Number(a.slot) - Number(b.slot);
     });
-    if (keptMinutes.length !== db.familyMeetingMinutes.length) {
+    if (
+      keptMinutes.length !== db.familyMeetingMinutes.length ||
+      keptMinutes.some((m, i) => m !== db.familyMeetingMinutes[i])
+    ) {
       db.familyMeetingMinutes = keptMinutes;
       changed = true;
     }

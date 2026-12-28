@@ -6,7 +6,7 @@ const HIBRET_FAMILIES_META: Array<{id:number; nameAm:string; meetingDayAm:string
   { id: 4, nameAm: 'በኩር ልጅ ቤተሰብ', meetingDayAm: 'አርብ', meetingTimeAm: '10:00' },
 ];
 import { findLoginTargetByAccountId } from '../authTargets.ts';
-import { hasFamilyContributionSlots, hasFamilyDiscussions, isValidContributionSlot } from '../config.ts';
+import { hasFamilyDiscussions } from '../config.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { requireAuth, requireSupervisor } from '../middleware.ts';
 import { deriveForm4Payment } from '../seed.ts';
@@ -22,7 +22,6 @@ import type {
   CommitteeMemberEntry,
   CommitteeRegistryItem,
   CoordinatorSectorId,
-  FamilyContributionSlot,
   FamilyId,
   HibretRole,
   NewsCommitteeId,
@@ -257,15 +256,6 @@ portalRoutes.get('/workspace', requireAuth, async (req: AuthenticatedRequest, re
       return false;
     });
 
-    const familyContributionSlots = (db.familyContributionSlots || []).filter((s) => {
-      if (!hasFamilyContributionSlots(Number(s.familyId))) return false;
-      if (supervisor) return true;
-      if ((acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER') && acc.familyId) {
-        return Number(s.familyId) === acc.familyId;
-      }
-      return false;
-    });
-
     res.json({
       account: sanitizeAccount(acc),
       hasDocsVaultPassword: Boolean(db.docsVaultPasswordHash),
@@ -278,7 +268,6 @@ portalRoutes.get('/workspace', requireAuth, async (req: AuthenticatedRequest, re
       committees,
       familyActivities,
       familyMeetingMinutes,
-      familyContributionSlots,
       members,
       experienceMedia,
       forms,
@@ -2175,140 +2164,6 @@ portalRoutes.delete(
       res.status(result.status).json({ error: result.error });
       return;
     }
-    res.json({ ok: true });
-  }
-);
-
-function authorizeContributionSlot(
-  acc: ServerAccountRecord,
-  familyId: number,
-  slot: number
-): string | null {
-  if (!hasFamilyContributionSlots(familyId) || !isValidContributionSlot(slot)) {
-    return 'የቤተሰብ እጅት ማስቀመጫ ቦታ አይገኝም።';
-  }
-  if (!canManageFamily(acc, familyId as FamilyId)) {
-    return 'የዚህ ቦታ የማስተዳደር ፈቃድ የለዎትም።';
-  }
-  return null;
-}
-
-portalRoutes.post(
-  '/families/:familyId/contribution-slots/:slot',
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const acc = req.account!;
-    const familyId = Number(req.params.familyId);
-    const slot = Number(req.params.slot);
-    const authError = authorizeContributionSlot(acc, familyId, slot);
-    if (authError) {
-      res.status(403).json({ error: authError });
-      return;
-    }
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const fileUrl = typeof body.fileUrl === 'string' && body.fileUrl.startsWith('/api/files/')
-      ? body.fileUrl.trim()
-      : undefined;
-    const record: FamilyContributionSlot = {
-      id: `cfs_${familyId}_${slot}`,
-      familyId: familyId as FamilyId,
-      slot,
-      titleAm: typeof body.titleAm === 'string' ? body.titleAm.trim() : '',
-      notesAm: typeof body.notesAm === 'string' ? body.notesAm.trim() : '',
-      ...(fileUrl
-        ? {
-            fileUrl,
-            fileName: typeof body.fileName === 'string' ? body.fileName.trim() : undefined,
-            fileMimeType: typeof body.fileMimeType === 'string' ? body.fileMimeType.trim() : undefined,
-            fileSizeBytes: typeof body.fileSizeBytes === 'number' ? body.fileSizeBytes : undefined,
-            sha256: typeof body.sha256 === 'string' ? body.sha256.trim() : undefined,
-            uploadedById: acc.id,
-            uploadedByName: acc.fullNameAm,
-            uploadedByRole: acc.role,
-            uploadedAt: new Date().toISOString(),
-          }
-        : {}),
-    };
-    await mutateDatabase((db) => {
-      if (!Array.isArray(db.familyContributionSlots)) db.familyContributionSlots = [];
-      const idx = db.familyContributionSlots.findIndex((s) => s.familyId === familyId && s.slot === slot);
-      if (idx >= 0) db.familyContributionSlots[idx] = record;
-      else db.familyContributionSlots.push(record);
-    });
-    res.json({ ok: true });
-  }
-);
-
-portalRoutes.patch(
-  '/families/:familyId/contribution-slots/:slot',
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const acc = req.account!;
-    const familyId = Number(req.params.familyId);
-    const slot = Number(req.params.slot);
-    const authError = authorizeContributionSlot(acc, familyId, slot);
-    if (authError) {
-      res.status(403).json({ error: authError });
-      return;
-    }
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    await mutateDatabase((db) => {
-      if (!Array.isArray(db.familyContributionSlots)) db.familyContributionSlots = [];
-      const idx = db.familyContributionSlots.findIndex((s) => s.familyId === familyId && s.slot === slot);
-      if (idx < 0) return;
-      const target = db.familyContributionSlots[idx];
-      if (typeof body.titleAm === 'string') target.titleAm = body.titleAm.trim();
-      if (typeof body.notesAm === 'string') target.notesAm = body.notesAm.trim();
-      if (typeof body.fileUrl === 'string' && body.fileUrl.startsWith('/api/files/')) {
-        target.fileUrl = body.fileUrl.trim();
-        if (typeof body.fileName === 'string') target.fileName = body.fileName.trim();
-        if (typeof body.fileMimeType === 'string') target.fileMimeType = body.fileMimeType.trim();
-        if (typeof body.fileSizeBytes === 'number') target.fileSizeBytes = body.fileSizeBytes;
-        if (typeof body.sha256 === 'string') target.sha256 = body.sha256.trim();
-        target.uploadedById = acc.id;
-        target.uploadedByName = acc.fullNameAm;
-        target.uploadedByRole = acc.role;
-        target.uploadedAt = new Date().toISOString();
-      }
-    });
-    res.json({ ok: true });
-  }
-);
-
-portalRoutes.delete(
-  '/families/:familyId/contribution-slots/:slot',
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const acc = req.account!;
-    const familyId = Number(req.params.familyId);
-    const slot = Number(req.params.slot);
-    const authError = authorizeContributionSlot(acc, familyId, slot);
-    if (authError) {
-      res.status(403).json({ error: authError });
-      return;
-    }
-    await mutateDatabase((db) => {
-      if (!Array.isArray(db.familyContributionSlots)) db.familyContributionSlots = [];
-      const idx = db.familyContributionSlots.findIndex((s) => s.familyId === familyId && s.slot === slot);
-      // Clear the slot in place so the 2 open slots remain empty after saving/clearing.
-      if (idx >= 0) {
-        db.familyContributionSlots[idx] = {
-          id: `cfs_${familyId}_${slot}`,
-          familyId: familyId as FamilyId,
-          slot,
-          titleAm: '',
-          notesAm: '',
-        };
-      } else {
-        db.familyContributionSlots.push({
-          id: `cfs_${familyId}_${slot}`,
-          familyId: familyId as FamilyId,
-          slot,
-          titleAm: '',
-          notesAm: '',
-        });
-      }
-    });
     res.json({ ok: true });
   }
 );

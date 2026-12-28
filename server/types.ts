@@ -138,23 +138,6 @@ export interface FamilyMeetingMinute {
   status: 'draft' | 'secured';
 }
 
-export interface FamilyContributionSlot {
-  id: string;
-  familyId: FamilyId;
-  slot: number; // 1-2
-  titleAm: string;
-  notesAm: string;
-  fileUrl?: string;
-  fileName?: string;
-  fileMimeType?: string;
-  fileSizeBytes?: number;
-  sha256?: string;
-  uploadedById?: string;
-  uploadedByName?: string;
-  uploadedByRole?: HibretRole;
-  uploadedAt?: string;
-}
-
 export interface PortalDatabase {
   schemaVersion: number;
   docsVaultPasswordHash: string;
@@ -221,7 +204,6 @@ export interface PortalDatabase {
     recordedBy: string;
   }>;
   familyMeetingMinutes: FamilyMeetingMinute[];
-  familyContributionSlots: FamilyContributionSlot[];
   members: Array<Record<string, unknown>>;
   experienceMedia: Array<{
     id: string;

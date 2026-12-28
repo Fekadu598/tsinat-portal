@@ -5,7 +5,6 @@
   useEffect,
   useState,
 } from 'react';
-import { hasFamilyDiscussionSection } from '../data/hibretUiMetadata';
 import { apiFetch, getAuthToken, readStoredAuthAccount, setAuthToken, setStoredAuthAccount } from '../services/apiClient';
 import type {
   FamilyMeetingMinute,
@@ -15,7 +14,6 @@ import type {
   CoordinatorSectorId,
   ExperienceMediaItem,
   FamilyActivity,
-  FamilyContributionSlot,
   FamilyId,
   Form1Row,
   Form2Row,
@@ -104,7 +102,6 @@ interface WorkspacePayload {
   committees: CommitteeRegistryItem[];
   familyActivities: FamilyActivity[];
   familyMeetingMinutes: FamilyMeetingMinute[];
-  familyContributionSlots: FamilyContributionSlot[];
   members: MemberProfile[];
   experienceMedia: ExperienceMediaItem[];
   forms: OfficialFormsState;
@@ -140,7 +137,6 @@ interface AppContextValue {
   committees: CommitteeRegistryItem[];
   familyActivities: FamilyActivity[];
   familyMeetingMinutes: FamilyMeetingMinute[];
-  familyContributionSlots: FamilyContributionSlot[];
   members: MemberProfile[];
   experienceMedia: ExperienceMediaItem[];
   forms: OfficialFormsState;
@@ -207,9 +203,6 @@ interface AppContextValue {
     personalPlan?: string;
     avatarUrl?: string | null;
   }) => Promise<void>;
-  addContributionSlot: (familyId: FamilyId, slot: number, titleAm: string, notesAm: string, fileMeta?: { fileUrl?: string; fileName?: string; fileMimeType?: string; fileSizeBytes?: number; sha256?: string }) => Promise<{ ok: boolean }>;
-  getContributionSlot: (familyId: FamilyId, slot: number) => FamilyContributionSlot | undefined;
-  removeContributionSlot: (familyId: FamilyId, slot: number) => Promise<void>;
   changePin: (
     currentPassword: string,
     newPassword: string
@@ -389,7 +382,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [committees, setCommittees] = useState<CommitteeRegistryItem[]>([]);
   const [familyActivities, setFamilyActivities] = useState<FamilyActivity[]>([]);
   const [familyMeetingMinutes, setFamilyMeetingMinutes] = useState<FamilyMeetingMinute[]>([]);
-  const [familyContributionSlots, setFamilyContributionSlots] = useState<FamilyContributionSlot[]>([]);
   const [members, setMembers] = useState<MemberProfile[]>([]);
   const [experienceMedia, setExperienceMedia] = useState<ExperienceMediaItem[]>([]);
   const [forms, setForms] = useState<OfficialFormsState>(EMPTY_FORMS);
@@ -445,12 +437,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setCommitteeNotes(ws.committeeNotes || []);
       setCommittees(ws.committees || []);
       setFamilyActivities(ws.familyActivities || []);
-      setFamilyMeetingMinutes(
-        (ws.familyMeetingMinutes || []).filter((m) =>
-          hasFamilyDiscussionSection(m.familyId)
-        )
-      );
-      setFamilyContributionSlots(ws.familyContributionSlots || []);
+      setFamilyMeetingMinutes(ws.familyMeetingMinutes || []);
       setMembers(ws.members || []);
       setExperienceMedia(ws.experienceMedia || []);
       setForms(ws.forms || EMPTY_FORMS);
@@ -905,9 +892,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const uploadFamilyMeetingMinute: AppContextValue['uploadFamilyMeetingMinute'] = async (input) => {
-    if (!hasFamilyDiscussionSection(input.familyId)) {
-      throw new Error('የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።');
-    }
     const uploaded = await uploadFileToServer(input.file, { allowAnyType: true });
     await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${input.familyId}/meeting-minutes`, {
       method: 'POST',
@@ -928,9 +912,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const reviewFamilyMeetingMinute: AppContextValue['reviewFamilyMeetingMinute'] = async (familyId, id) => {
-    if (!hasFamilyDiscussionSection(familyId)) {
-      throw new Error('የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።');
-    }
     await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${familyId}/meeting-minutes/${id}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ secure: true }),
@@ -939,9 +920,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const deleteFamilyMeetingMinute: AppContextValue['deleteFamilyMeetingMinute'] = async (familyId, id) => {
-    if (!hasFamilyDiscussionSection(familyId)) {
-      throw new Error('የዚህ ቤተሰብ የውይይት መዝገብ አይገኝም።');
-    }
     await apiFetch(`/api/families/${familyId}/meeting-minutes/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
@@ -1114,7 +1092,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         committees,
         familyActivities,
         familyMeetingMinutes,
-        familyContributionSlots,
         members,
         experienceMedia,
         forms,
@@ -1176,28 +1153,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         batchApproveFormRows,
         batchDeleteFormRows,
         deleteFormRow,
-        addContributionSlot: async (familyId: FamilyId, slot: number, titleAm: string, notesAm: string, fileMeta?: { fileUrl?: string; fileName?: string; fileMimeType?: string; fileSizeBytes?: number; sha256?: string }) => {
-          const res = await apiFetch<{ ok: boolean }>(`/api/families/${familyId}/contribution-slots/${slot}`, {
-            method: 'POST',
-            body: JSON.stringify({
-              titleAm,
-              notesAm,
-              ...(fileMeta || {}),
-            }),
-          });
-          await refreshWorkspace();
-          return res;
-        },
-        getContributionSlot: (familyId: FamilyId, slot: number) => {
-          return (familyContributionSlots || []).find((s) => s.familyId === familyId && s.slot === slot);
-        },
-        removeContributionSlot: async (familyId: FamilyId, slot: number) => {
-          await apiFetch(`/api/families/${familyId}/contribution-slots/${slot}`, {
-            method: 'DELETE',
-            credentials: 'include',
-          });
-          await refreshWorkspace();
-        },
       }}
     >
       {children}
