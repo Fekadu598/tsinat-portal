@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 const HIBRET_FAMILIES_META: Array<{id:number; nameAm:string; meetingDayAm:string; meetingTimeAm:string}> = [
   { id: 1, nameAm: 'ህዳሴ ቤተሰብ', meetingDayAm: 'ማክሰኞ', meetingTimeAm: '10:00' },
@@ -67,8 +68,8 @@ function isSafePortalUrl(raw: unknown): raw is string {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/api/files/') || trimmed.startsWith('/assets/')) return true;
-  if (trimmed.startsWith('data:application/pdf') || trimmed.startsWith('data:image/')) {
+  if (/^\/api\/files\/[A-Za-z0-9_-]+$/.test(trimmed) || trimmed.startsWith('/assets/')) return true;
+  if (/^data:(?:application\/pdf|image\/(?:png|jpeg|webp|gif));base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
     return true;
   }
   try {
@@ -77,6 +78,32 @@ function isSafePortalUrl(raw: unknown): raw is string {
   } catch {
     return false;
   }
+}
+
+function isPublicFileReference(db: PortalDatabase, fileUrl: string): boolean {
+  return (
+    db.documents.some(
+      (d) => d.fileUrl === fileUrl && d.status === 'APPROVED' && d.isPublic === true
+    ) ||
+    db.newsPosts.some((p) => p.imageUrl === fileUrl && p.publishedToPublic === true)
+  );
+}
+
+// Prevent users from attaching someone else's private uploaded file ID to their
+// own news/document/experience record, which would grant themselves (or the
+// public) download access to a file they do not own.
+function canReferencePortalFile(
+  db: PortalDatabase,
+  fileUrl: string | undefined,
+  acc: ServerAccountRecord
+): boolean {
+  if (!fileUrl || !fileUrl.startsWith('/api/files/')) return true;
+  const fileId = fileUrl.slice('/api/files/'.length);
+  if (!/^file_[A-Za-z0-9-]+$/.test(fileId)) return false;
+  if (isSupervisorRole(acc)) return true;
+  const meta = (db.files || []).find((f) => f.id === fileId);
+  if (!meta) return false;
+  return meta.uploadedById === acc.id || isPublicFileReference(db, fileUrl);
 }
 
 const VALID_FORM_KEYS = [
@@ -250,7 +277,9 @@ portalRoutes.get('/workspace', requireAuth, async (req: AuthenticatedRequest, re
       if (!hasFamilyDiscussions(Number(m.familyId))) return false;
       if (supervisor) return true;
       if (acc.role === 'COORDINATOR' && acc.sectorId === 'politics') return true;
-      if ((acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER') && acc.familyId) {
+      // Meeting minutes (የቤተሰብ ውይይት 1-12) are restricted to the family
+      // chair, politics coordinator and supervisors — never self-registered MEMBERs.
+      if (acc.role === 'FAMILY_CHAIR' && acc.familyId) {
         return m.familyId === acc.familyId;
       }
       return false;
@@ -671,6 +700,11 @@ portalRoutes.post('/news', requireAuth, async (req: AuthenticatedRequest, res) =
         : sectorToCommittee(acc.sectorId),
   };
 
+  const newsDb = await ensureStoreReady();
+  if (!canReferencePortalFile(newsDb, post.imageUrl, acc)) {
+    res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
+    return;
+  }
   await mutateDatabase((db) => {
     db.newsPosts.unshift(post);
   });
@@ -854,6 +888,12 @@ portalRoutes.post(
 
     const supervisor = isSupervisorRole(acc);
     const todayDate = getTodayIso();
+    const fileUrl = isSafePortalUrl(body.fileUrl) ? body.fileUrl.trim() : undefined;
+    const docsDb = await ensureStoreReady();
+    if (!canReferencePortalFile(docsDb, fileUrl, acc)) {
+      res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
+      return;
+    }
     const doc = await mutateDatabase((db) => {
       const generatedCode =
         typeof body.docCode === 'string' && body.docCode.trim()
@@ -874,7 +914,7 @@ portalRoutes.post(
           typeof body.summaryAm === 'string' && body.summaryAm.trim()
             ? body.summaryAm.trim()
             : titleAm,
-        fileUrl: isSafePortalUrl(body.fileUrl) ? body.fileUrl.trim() : undefined,
+        fileUrl,
         fileName: typeof body.fileName === 'string' ? body.fileName : undefined,
         status: (supervisor ? 'APPROVED' : 'PENDING') as 'APPROVED' | 'PENDING',
         isPublic: supervisor ? Boolean(body.isPublic) : false,
@@ -1696,6 +1736,15 @@ portalRoutes.post(
       res.status(400).json({ error: 'የተጫነው ፋይል አልተገኘም።' });
       return;
     }
+    if (fileMeta.uploadedById !== acc.id && !isSupervisorRole(acc)) {
+      res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
+      return;
+    }
+    const fileBuffer = await getPortalFileBuffer(fileId);
+    if (!fileBuffer || crypto.createHash('sha256').update(fileBuffer).digest('hex') !== sha256.toLowerCase()) {
+      res.status(400).json({ error: 'የፋይል ደህንነት ማረጋገጫ (SHA-256) አይዛመድም።' });
+      return;
+    }
     const existing = (db.familyMeetingMinutes || []).find((m) => m.familyId === familyId && m.slot === slot);
     if (existing) {
       // Self-heal broken slot: if the referenced file blob is missing, allow replacing it.
@@ -2181,6 +2230,11 @@ portalRoutes.post(
     const url = isSafePortalUrl(body.url) ? body.url.trim() : '';
     if (!titleAm || !url) {
       res.status(400).json({ error: 'እባክዎ ርዕስ እና ትክክለኛ የሚዲያ ፋይል ያቅርቡ።' });
+      return;
+    }
+    const expDb = await ensureStoreReady();
+    if (!canReferencePortalFile(expDb, url, acc)) {
+      res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
       return;
     }
     const item = {

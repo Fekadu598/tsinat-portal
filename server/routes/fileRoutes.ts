@@ -27,6 +27,58 @@ const ALLOWED_MIME_EXTENSIONS: Record<string, string> = {
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
+// Raw family document uploads (familyUpload=1) accept office/document formats
+// beyond the inline-safe media whitelist, but never arbitrary executable or
+// browser-renderable types (HTML, SVG, JS, PHP, etc.).
+const ALLOWED_FAMILY_EXTENSIONS: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.txt': 'text/plain',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.csv': 'text/csv',
+  '.zip': 'application/zip',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
+const INLINE_SAFE_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'text/plain',
+  'video/mp4',
+  'video/webm',
+]);
+
+function safeDecodeHeader(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    // Malformed percent-encoding must not crash into a 500.
+    return raw;
+  }
+}
+
+function sanitizeOriginalName(raw: string): string {
+  const cleaned = String(raw || '')
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .replace(/[\\/]/g, '_')
+    .replace(/\.\.+/g, '.')
+    .replace(/["'`]/g, '')
+    .trim()
+    .slice(0, 120);
+  return cleaned || 'upload';
+}
+
 function detectMimeFromBuffer(buffer: Buffer): string | null {
   if (buffer.length >= 4 && buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) return 'application/pdf';
   if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'image/png';
@@ -43,13 +95,31 @@ function detectMimeFromBuffer(buffer: Buffer): string | null {
 fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   const isFamilyUpload = req.query.familyUpload === '1';
   if (isFamilyUpload && Buffer.isBuffer(req.body)) {
-    const originalName = decodeURIComponent(String(req.header('x-upload-file-name') || 'upload').slice(0, 500)).replace(/[\\/]/g, '_').slice(0, 120);
-    const mimeType = String(req.header('x-upload-mime-type') || 'application/octet-stream').toLowerCase().slice(0, 120);
+    const originalName = sanitizeOriginalName(
+      safeDecodeHeader(String(req.header('x-upload-file-name') || 'upload').slice(0, 500))
+    );
     const buffer = req.body as Buffer;
     if (!buffer.length) return res.status(400).json({ error: 'Empty file.' });
+    if (buffer.length > MAX_FILE_BYTES) {
+      return res.status(400).json({ error: 'File must be between 1 byte and 10 MB.' });
+    }
+    const ext = (originalName.match(/\.[A-Za-z0-9]{1,12}$/)?.[0] || '').toLowerCase();
+    const allowedMime = ALLOWED_FAMILY_EXTENSIONS[ext];
+    if (!allowedMime) {
+      return res.status(400).json({ error: 'Unsupported file type. Allowed: PDF, images, text, Office documents, CSV, ZIP, MP4/WEBM.' });
+    }
+    const sniffed = detectMimeFromBuffer(buffer);
+    if (INLINE_SAFE_MIMES.has(allowedMime) && sniffed !== allowedMime && allowedMime !== 'text/plain') {
+      return res.status(400).json({ error: 'File content does not match declared type.' });
+    }
+    if (allowedMime === 'text/plain' && sniffed && sniffed !== 'text/plain') {
+      return res.status(400).json({ error: 'File content does not match declared type.' });
+    }
+    // Derive the stored MIME from the validated extension/magic bytes, never from
+    // the client's X-Upload-Mime-Type header.
+    const mimeType = sniffed ?? (INLINE_SAFE_MIMES.has(allowedMime) ? allowedMime : 'application/octet-stream');
     const fileId = `file_${crypto.randomUUID()}`;
-    const ext = originalName.match(/\.[A-Za-z0-9]{1,12}$/)?.[0] || '.bin';
-    const storedName = `${fileId}${ext.toLowerCase()}`;
+    const storedName = `${fileId}${ext}`;
     try {
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const meta: UploadedFileMeta = { id: fileId, originalName, storedName, mimeType, sizeBytes: buffer.length, uploadedById: req.account!.id, uploadedAt: new Date().toISOString() };
@@ -69,7 +139,7 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 
   const originalName =
     typeof body.fileName === 'string' && body.fileName.trim()
-      ? String(body.fileName).trim().replace(/[\\/]/g, '_').slice(0, 120)
+      ? sanitizeOriginalName(body.fileName)
       : 'document.pdf';
   const rawMime =
     typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
@@ -172,48 +242,58 @@ fileRoutes.get('/:id', attachOptionalAuth, async (req: AuthenticatedRequest, res
       }
 
       if (!isSupervisorRole(acc)) {
+        // Explicit positive allow-list: a file is downloadable only when one of
+        // its references grants this account access. No fall-through based on
+        // "some other reference existed" (which could leak private files).
         const matchingDocs = db.documents.filter((d) => d.fileUrl === fileUrl);
-        if (matchingDocs.length > 0) {
-          const docAllowed = matchingDocs.some((d) => {
-            if (d.scope === 'SECTOR' && acc.role === 'COORDINATOR') return d.sectorId === acc.sectorId;
-            if (d.scope === 'COMMITTEE') {
-              return (acc.role === 'NEWS_COMMITTEE_MEMBER' && d.committeeId === acc.committeeId) ||
-                (acc.role === 'COORDINATOR' && sectorToCommittee(acc.sectorId) === d.committeeId);
-            }
-            if (d.scope === 'FAMILY' && (acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER')) return d.familyId === acc.familyId;
-            return false;
-          });
-          if (!docAllowed) { res.status(403).json({ error: 'Access denied.' }); return; }
-        }
-
         const matchingNews = db.newsPosts.filter((p) => p.imageUrl === fileUrl);
-        const matchingMinutes = (db.familyMeetingMinutes || []).filter((m: any) => m.fileUrl === fileUrl);
-        if (matchingDocs.length === 0 && matchingNews.length === 0 && matchingMinutes.length > 0) {
-          const minuteAllowed = matchingMinutes.some((m: any) => {
-            if (isSupervisorRole(acc)) return true;
-            if (acc.role === 'COORDINATOR' && acc.sectorId === 'politics') return true;
-            if (acc.role === 'FAMILY_CHAIR' || acc.role === 'MEMBER') return m.familyId === acc.familyId;
+        const matchingMinutes = (db.familyMeetingMinutes || []).filter(
+          (m: any) => m.fileUrl === fileUrl
+        );
+        const matchingExperience = db.experienceMedia.filter(
+          (m) => m.url === fileUrl
+        );
+        const isOwnAvatar = db.accounts.some(
+          (a) => a.avatarUrl === fileUrl && a.id === acc.id
+        );
+
+        const allowed =
+          meta.uploadedById === acc.id ||
+          isOwnAvatar ||
+          matchingDocs.some((d) => {
+            if (d.scope === 'SECTOR' && acc.role === 'COORDINATOR') {
+              return d.sectorId === acc.sectorId;
+            }
+            if (d.scope === 'COMMITTEE') {
+              return (
+                (acc.role === 'NEWS_COMMITTEE_MEMBER' &&
+                  d.committeeId === acc.committeeId) ||
+                (acc.role === 'COORDINATOR' &&
+                  sectorToCommittee(acc.sectorId) === d.committeeId)
+              );
+            }
+            if (d.scope === 'FAMILY' && acc.role === 'FAMILY_CHAIR') {
+              return d.familyId === acc.familyId;
+            }
             return false;
-          });
-          if (!minuteAllowed) { res.status(403).json({ error: 'Access denied.' }); return; }
-        }
-        if (matchingDocs.length === 0 && matchingMinutes.length === 0 && matchingNews.length > 0) {
-          const newsAllowed = matchingNews.some((p) =>
-            p.publishedToPublic ||
-            (acc.role === 'NEWS_COMMITTEE_MEMBER' && p.committeeId === acc.committeeId) ||
-            (acc.role === 'COORDINATOR' && sectorToCommittee(acc.sectorId) === p.committeeId)
-          );
-          if (!newsAllowed) { res.status(403).json({ error: 'Access denied.' }); return; }
-        }
+          }) ||
+          matchingNews.some(
+            (p) =>
+              p.publishedToPublic ||
+              (acc.role === 'NEWS_COMMITTEE_MEMBER' &&
+                p.committeeId === acc.committeeId) ||
+              (acc.role === 'COORDINATOR' &&
+                sectorToCommittee(acc.sectorId) === p.committeeId)
+          ) ||
+          matchingMinutes.some(
+            (m: any) =>
+              (acc.role === 'COORDINATOR' && acc.sectorId === 'politics') ||
+              (acc.role === 'FAMILY_CHAIR' && m.familyId === acc.familyId)
+          ) ||
+          (acc.role !== 'NEWS_COMMITTEE_MEMBER' &&
+            matchingExperience.length > 0);
 
-        const matchingExperience = db.experienceMedia.filter((m) => m.url === fileUrl);
-        if (matchingDocs.length === 0 && matchingNews.length === 0 && matchingExperience.length > 0 && acc.role === 'NEWS_COMMITTEE_MEMBER') {
-          res.status(403).json({ error: 'Access denied.' });
-          return;
-        }
-
-        const isAvatar = db.accounts.some((a) => a.avatarUrl === fileUrl);
-        if (matchingDocs.length === 0 && matchingNews.length === 0 && matchingMinutes.length === 0 && matchingExperience.length === 0 && !isAvatar && meta.uploadedById !== acc.id) {
+        if (!allowed) {
           res.status(403).json({ error: 'Access denied.' });
           return;
         }
@@ -227,16 +307,23 @@ fileRoutes.get('/:id', attachOptionalAuth, async (req: AuthenticatedRequest, res
     }
 
     const mimeType = meta.mimeType || 'application/octet-stream';
-    const asciiName = meta.originalName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+    const safeName = sanitizeOriginalName(String(meta.originalName || 'download'));
+    const asciiName = safeName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+    const disposition = INLINE_SAFE_MIMES.has(mimeType) ? 'inline' : 'attachment';
     res.setHeader('Content-Type', mimeType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`
+      `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
     );
-    // Short private cache: fast repeat opens without serving stale content after deletes/edits.
-    res.setHeader('Cache-Control', 'private, max-age=120, must-revalidate');
+    // Tokenized URLs must never be cached (token leaks into browser/proxy caches).
+    res.setHeader(
+      'Cache-Control',
+      typeof req.query.token === 'string'
+        ? 'private, no-store'
+        : 'private, max-age=120, must-revalidate'
+    );
 
     // Byte-range support is required by iOS Safari / Android Chrome / Adobe mobile PDF viewers.
     const rangeHeader = req.headers.range;

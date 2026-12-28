@@ -2,7 +2,12 @@ import crypto from 'crypto';
 import { SESSION_SECRET, SESSION_TTL_MS } from './config.ts';
 import type { SanitizedAccount, ServerAccountRecord } from './types.ts';
 
+export const MAX_PASSWORD_LENGTH = 256;
+
 export function hashPassword(plain: string): string {
+  if (!plain || plain.length > MAX_PASSWORD_LENGTH) {
+    throw new Error('Password length out of bounds.');
+  }
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
   return `scrypt$${salt}$${derived}`;
@@ -22,7 +27,7 @@ export function hashPasscodeCached(plain: string): string {
 }
 
 export function verifyPassword(plain: string, storedHash: string): boolean {
-  if (!plain || !storedHash) return false;
+  if (!plain || plain.length > MAX_PASSWORD_LENGTH || !storedHash) return false;
   const parts = storedHash.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
   const [, salt, expectedHex] = parts;
@@ -40,7 +45,9 @@ export function verifyPasswordAsync(
   plain: string,
   storedHash: string
 ): Promise<boolean> {
-  if (!plain || !storedHash) return Promise.resolve(false);
+  if (!plain || plain.length > MAX_PASSWORD_LENGTH || !storedHash) {
+    return Promise.resolve(false);
+  }
   const parts = storedHash.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') {
     return Promise.resolve(false);

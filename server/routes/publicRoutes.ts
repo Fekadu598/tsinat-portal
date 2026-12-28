@@ -22,7 +22,6 @@ publicRoutes.get('/health', async (_req, res) => {
       code: /POSTGRES_URL|DATABASE_URL/.test(diagnostics)
         ? 'DATABASE_NOT_CONFIGURED'
         : 'DATABASE_UNAVAILABLE',
-      diagnostics,
       timestamp: new Date().toISOString(),
     });
   }

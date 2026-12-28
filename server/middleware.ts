@@ -17,13 +17,38 @@ function isLocalDevOrigin(originUrl: URL): boolean {
 }
 
 function getForwardedHosts(req: Request): string[] {
-  const raw = [req.headers['x-forwarded-host'], req.headers.host]
+  // Only Vercel's edge proxy is trusted to set X-Forwarded-Host. On local/self-
+  // hosted servers that header is client-controlled, so trusting it would let
+  // any origin bypass same-origin CORS checks by spoofing it.
+  const forwardedHosts =
+    process.env.VERCEL === '1' && typeof req.headers['x-forwarded-host'] === 'string'
+      ? [req.headers['x-forwarded-host'] as string]
+      : [];
+  const raw = [...forwardedHosts, req.headers.host]
     .flatMap((value) => (typeof value === 'string' ? [value] : []))
     .join(',');
   return raw
     .split(',')
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
+}
+
+export function securityHeadersMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.path.startsWith('/api')) {
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  }
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
 }
 
 function isSameHostOrigin(originUrl: URL, req: Request): boolean {
@@ -196,11 +221,16 @@ export function apiErrorHandler(
             ? 'DATABASE_UNAVAILABLE'
             : 'INTERNAL_SERVER_ERROR';
 
-  console.error(`[api-error] ${req.method} ${req.originalUrl} (${code}):`, message);
+  const redactedUrl = req.originalUrl.replace(
+    /([?&]token=)[^&]*/gi,
+    '$1[REDACTED]'
+  );
+  console.error(`[api-error] ${req.method} ${redactedUrl} (${code}):`, message);
 
+  // Never echo raw error messages to clients: DB/connection errors can contain
+  // credentials, hostnames or stack details. Keep diagnostics in server logs only.
   res.status(code === 'DATABASE_UNAVAILABLE' || code === 'DATABASE_NOT_CONFIGURED' ? 503 : 500).json({
     error: 'የአገልጋዩ የውሂብ ግንኙነት አልተሳካም። እባክዎ በኋላ እንደገና ይሞክሩ።',
     code,
-    diagnostics: message,
   });
 }

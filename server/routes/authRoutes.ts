@@ -19,6 +19,7 @@ import type { AuthenticatedRequest } from '../middleware.ts';
 import { requireAuth } from '../middleware.ts';
 import {
   createSessionToken,
+  MAX_PASSWORD_LENGTH,
   hashPassword,
   isSupervisorRole,
   sanitizeAccount,
@@ -36,6 +37,38 @@ import type {
 } from '../types.ts';
 
 export const authRoutes = Router();
+
+// In-memory throttling of repeated failed logins per (client IP, account).
+// On serverless each instance has its own map, so this is defense-in-depth
+// alongside strong passcodes rather than a distributed rate limiter.
+const LOGIN_FAILURES = new Map<string, number[]>();
+const LOGIN_MAX_FAILURES = 8;
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+
+function loginThrottleKey(req: { ip?: string; headers: any }, accountId: string): string {
+  const forwarded = typeof req.headers?.['x-forwarded-for'] === 'string'
+    ? req.headers['x-forwarded-for'].split(',')[0].trim()
+    : '';
+  return `${forwarded || req.ip || 'unknown'}:${accountId}`;
+}
+
+function isLoginThrottled(key: string): boolean {
+  const cutoff = Date.now() - LOGIN_WINDOW_MS;
+  const timestamps = (LOGIN_FAILURES.get(key) || []).filter((ts) => ts > cutoff);
+  LOGIN_FAILURES.set(key, timestamps);
+  return timestamps.length >= LOGIN_MAX_FAILURES;
+}
+
+function recordLoginFailure(key: string): void {
+  const cutoff = Date.now() - LOGIN_WINDOW_MS;
+  const timestamps = (LOGIN_FAILURES.get(key) || []).filter((ts) => ts > cutoff);
+  timestamps.push(Date.now());
+  LOGIN_FAILURES.set(key, timestamps);
+}
+
+function clearLoginFailures(key: string): void {
+  LOGIN_FAILURES.delete(key);
+}
 
 function getTodayIso(): string {
   const now = new Date();
@@ -235,6 +268,39 @@ authRoutes.post('/login', async (req, res) => {
     return;
   }
 
+  // A canonical login target must never silently override conflicting
+  // client-declared role/sector/family expectations (scope-confusion guard).
+  if (targetDescriptor && hasTargetPair) {
+    const declaredRole =
+      typeof body.expectedRole === 'string' ? body.expectedRole.trim() : '';
+    const roleCompatible =
+      !declaredRole ||
+      declaredRole === targetDescriptor.expectedRole ||
+      (declaredRole === 'LEADERSHIP' &&
+        (targetDescriptor.expectedRole === 'CHAIRPERSON' ||
+          targetDescriptor.expectedRole === 'VICE_CHAIRPERSON'));
+    const declaredSector =
+      typeof body.expectedSectorId === 'string' ? body.expectedSectorId.trim() : '';
+    const declaredFamily =
+      body.expectedFamilyId !== undefined &&
+      body.expectedFamilyId !== null &&
+      body.expectedFamilyId !== ''
+        ? Number(body.expectedFamilyId)
+        : undefined;
+    if (
+      !roleCompatible ||
+      (declaredSector &&
+        declaredSector !== (targetDescriptor.expectedSectorId || undefined)) ||
+      (declaredFamily !== undefined &&
+        declaredFamily !== targetDescriptor.expectedFamilyId)
+    ) {
+      res.status(403).json({
+        error: 'የመረጡት መለያ ከተመረጠው የኃላፊነት፣ ዘርፍ ወይም ቤተሰብ ጋር አይዛመድም።',
+      });
+      return;
+    }
+  }
+
   if (targetDescriptor) {
     if (accountId && accountId !== targetDescriptor.accountId) {
       res.status(403).json({
@@ -248,6 +314,15 @@ authRoutes.post('/login', async (req, res) => {
   if (!accountId) {
     res.status(400).json({
       error: 'እባክዎ መለያዎን ይምረጡ እና የግል የይለፍ ቃልዎን ያስገቡ።',
+    });
+    return;
+  }
+
+  const throttleKey = loginThrottleKey(req, accountId);
+  if (isLoginThrottled(throttleKey)) {
+    res.status(429).json({
+      error: 'ብዙ የተሳሳቱ ሙከራዎች ተደርገዋል። እባክዎ በኋላ እንደገና ይሞክሩ።',
+      code: 'TOO_MANY_ATTEMPTS',
     });
     return;
   }
@@ -377,6 +452,7 @@ authRoutes.post('/login', async (req, res) => {
   }
 
   if (!(await verifyPasswordAsync(password, target.passwordHash))) {
+    recordLoginFailure(throttleKey);
     const matchesAnotherAccount = await isPasswordTakenAsync(
       db,
       password,
@@ -394,6 +470,7 @@ authRoutes.post('/login', async (req, res) => {
     return;
   }
 
+  clearLoginFailures(throttleKey);
   const token = createSessionToken(target.id);
   res.json({
     token,

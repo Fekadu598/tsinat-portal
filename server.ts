@@ -9,6 +9,7 @@ import {
   apiErrorHandler,
   corsMiddleware,
   ensureStoreMiddleware,
+  securityHeadersMiddleware,
 } from './server/middleware.ts';
 import { authRoutes } from './server/routes/authRoutes.ts';
 import { fileRoutes } from './server/routes/fileRoutes.ts';
@@ -22,6 +23,7 @@ export const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(securityHeadersMiddleware);
 app.use(corsMiddleware);
 app.use(compression({ threshold: 512 }));
 app.use('/api/files', express.raw({ type: 'application/octet-stream', limit: '100mb' }));
@@ -151,6 +153,11 @@ export async function startServer() {
   });
 }
 
-if (process.env.VERCEL !== '1') {
+// Only auto-listen when executed directly (tsx server.ts / npm run dev|start).
+// Importing `app` from tests or the Vercel serverless handler must not open a port.
+const isDirectExecution = Boolean(
+  process.argv[1] && path.resolve(process.argv[1]) === __filename
+);
+if (isDirectExecution && process.env.VERCEL !== '1') {
   void startServer();
 }
