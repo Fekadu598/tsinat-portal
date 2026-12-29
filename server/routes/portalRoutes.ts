@@ -40,6 +40,17 @@ function getTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+function safeDisplayFileName(raw: unknown): string {
+  const cleaned = String(raw || '')
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .replace(/[\\/]/g, '_')
+    .replace(/\.\.+/g, '.')
+    .replace(/["'`]/g, '')
+    .trim()
+    .slice(0, 120);
+  return cleaned || 'upload';
+}
+
 function sectorToCommittee(sectorId?: CoordinatorSectorId): NewsCommitteeId | undefined {
   if (sectorId === 'politics') return 'politics_news';
   if (sectorId === 'organization') return 'organization_news';
@@ -64,20 +75,68 @@ function canManageFamily(acc: ServerAccountRecord, familyId: FamilyId): boolean 
   return acc.role === 'FAMILY_CHAIR' && acc.familyId === familyId;
 }
 
-function isSafePortalUrl(raw: unknown): raw is string {
+const MAX_DATA_PDF_LENGTH = 1_200_000;
+
+// Only allow safe, renderable resource references. `data:` PDFs are accepted
+// solely for generated document placeholders (capped to prevent store bloat);
+// images/experience media must use uploaded /api/files URLs or HTTPS assets.
+function isSafePortalUrl(
+  raw: unknown,
+  options: { allowDataPdf?: boolean } = {}
+): raw is string {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
-  if (!trimmed) return false;
-  if (/^\/api\/files\/[A-Za-z0-9_-]+$/.test(trimmed) || trimmed.startsWith('/assets/')) return true;
-  if (/^data:(?:application\/pdf|image\/(?:png|jpeg|webp|gif));base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+  if (!trimmed || trimmed.length > MAX_DATA_PDF_LENGTH) return false;
+  if (/^\/api\/files\/[A-Za-z0-9_-]+$/.test(trimmed)) return true;
+  if (/^\/assets\/[A-Za-z0-9._/-]+$/.test(trimmed) && !trimmed.includes('..')) return true;
+  if (
+    options.allowDataPdf &&
+    /^data:application\/pdf;base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed) &&
+    trimmed.length <= MAX_DATA_PDF_LENGTH
+  ) {
     return true;
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'https:';
   } catch {
     return false;
   }
+}
+
+const DOCUMENT_SCOPES = ['MAIN', 'SECTOR', 'FAMILY', 'COMMITTEE'] as const;
+const DANGEROUS_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORM_META_KEYS = new Set(['id', 'rowStatus', 'approvedBy', 'approvedDate']);
+
+// Official form rows contain only flat scalar columns. Reject arbitrary nested
+// objects, oversized strings and prototype-polluting keys so clients cannot
+// pollute the persisted data model.
+function sanitizeFormRowFields(
+  input: unknown
+): Record<string, string | number | boolean> | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const entries = Object.entries(input as Record<string, unknown>);
+  if (entries.length > 80) return null;
+  const clean: Record<string, string | number | boolean> = {};
+  for (const [key, value] of entries) {
+    if (DANGEROUS_OBJECT_KEYS.has(key)) return null;
+    if (FORM_META_KEYS.has(key)) continue;
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(key)) return null;
+    if (typeof value === 'string') {
+      if (value.length > 2000) return null;
+      clean[key] = value.trim();
+    } else if (typeof value === 'number') {
+      if (!Number.isFinite(value)) return null;
+      clean[key] = value;
+    } else if (typeof value === 'boolean') {
+      clean[key] = value;
+    } else if (value === null || value === undefined) {
+      continue;
+    } else {
+      return null;
+    }
+  }
+  return clean;
 }
 
 function isPublicFileReference(db: PortalDatabase, fileUrl: string): boolean {
@@ -859,9 +918,28 @@ portalRoutes.post(
     }
 
     const scope = body.scope as 'MAIN' | 'SECTOR' | 'FAMILY' | 'COMMITTEE';
-    const sectorId = body.sectorId as CoordinatorSectorId | undefined;
-    const committeeId = body.committeeId as NewsCommitteeId | undefined;
-    const familyId = body.familyId ? (Number(body.familyId) as FamilyId) : undefined;
+    if (!(DOCUMENT_SCOPES as readonly string[]).includes(String(scope))) {
+      res.status(400).json({ error: 'የሰነዱ ወሰን ትክክል አይደለም።' });
+      return;
+    }
+    const sectorId =
+      scope === 'SECTOR' ? (body.sectorId as CoordinatorSectorId | undefined) : undefined;
+    const committeeId =
+      scope === 'COMMITTEE' ? (body.committeeId as NewsCommitteeId | undefined) : undefined;
+    const familyId =
+      scope === 'FAMILY' && body.familyId
+        ? (Number(body.familyId) as FamilyId)
+        : undefined;
+
+    if (
+      (scope === 'SECTOR' && !['politics', 'organization', 'finance'].includes(String(sectorId))) ||
+      (scope === 'COMMITTEE' &&
+        !['politics_news', 'organization_news', 'finance_news'].includes(String(committeeId))) ||
+      (scope === 'FAMILY' && ![1, 2, 3, 4].includes(Number(familyId)))
+    ) {
+      res.status(400).json({ error: 'የሰነዱ ወሰን መለያ ትክክል አይደለም።' });
+      return;
+    }
 
     // Authorization check by scope
     if (!isSupervisorRole(acc)) {
@@ -869,18 +947,15 @@ portalRoutes.post(
         res.status(403).json({ error: 'ዋና ሕብረት ሰነዶችን መጫን የሚችሉት ሰብሳቢዎች ብቻ ናቸው።' });
         return;
       }
-      if (scope === 'SECTOR' && (!sectorId || !canManageSector(acc, sectorId))) {
+      if (scope === 'SECTOR' && !canManageSector(acc, sectorId!)) {
         res.status(403).json({ error: 'ለዚህ ዘርፍ ሰነድ የመጫን ፈቃድ የለዎትም።' });
         return;
       }
-      if (
-        scope === 'COMMITTEE' &&
-        (!committeeId || !canAccessCommittee(acc, committeeId))
-      ) {
+      if (scope === 'COMMITTEE' && !canAccessCommittee(acc, committeeId!)) {
         res.status(403).json({ error: 'ለዚህ የዜና ኮሚቴ ሰነድ የመጫን ፈቃድ የለዎትም።' });
         return;
       }
-      if (scope === 'FAMILY' && (!familyId || !canManageFamily(acc, familyId))) {
+      if (scope === 'FAMILY' && !canManageFamily(acc, familyId!)) {
         res.status(403).json({ error: 'ለዚህ ቤተሰብ ሰነድ የመጫን ፈቃድ የለዎትም።' });
         return;
       }
@@ -888,7 +963,9 @@ portalRoutes.post(
 
     const supervisor = isSupervisorRole(acc);
     const todayDate = getTodayIso();
-    const fileUrl = isSafePortalUrl(body.fileUrl) ? body.fileUrl.trim() : undefined;
+    const fileUrl = isSafePortalUrl(body.fileUrl, { allowDataPdf: true })
+      ? body.fileUrl.trim()
+      : undefined;
     const docsDb = await ensureStoreReady();
     if (!canReferencePortalFile(docsDb, fileUrl, acc)) {
       res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
@@ -1366,16 +1443,13 @@ portalRoutes.post(
       res.status(400).json({ error: 'የቅጽ ቁጥር ትክክል አይደለም።' });
       return;
     }
-    const rowInput = (req.body?.row ?? req.body ?? {}) as Record<string, unknown>;
+    const cleanFields = sanitizeFormRowFields(req.body?.row ?? req.body);
+    if (!cleanFields) {
+      res.status(400).json({ error: 'የቅጹ መረጃ ትክክል አይደለም።' });
+      return;
+    }
     const supervisor = isSupervisorRole(acc);
     const todayDate = getTodayIso();
-    const {
-      id: _ignoredId,
-      rowStatus: _ignoredStatus,
-      approvedBy: _ignoredBy,
-      approvedDate: _ignoredDate,
-      ...cleanFields
-    } = rowInput;
     const newRow = {
       ...cleanFields,
       id: `${formKey}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1419,24 +1493,22 @@ portalRoutes.post(
 
     const supervisor = isSupervisorRole(acc);
     const todayDate = getTodayIso();
-    const createdRows = rowsRaw.map((raw: unknown, idx: number) => {
-      const rowInput = (raw ?? {}) as Record<string, unknown>;
-      const {
-        id: _ignoredId,
-        rowStatus: _ignoredStatus,
-        approvedBy: _ignoredBy,
-        approvedDate: _ignoredDate,
-        ...cleanFields
-      } = rowInput;
-      return {
+    const createdRows: Array<Record<string, unknown>> = [];
+    for (let idx = 0; idx < rowsRaw.length; idx++) {
+      const cleanFields = sanitizeFormRowFields(rowsRaw[idx]);
+      if (!cleanFields) {
+        res.status(400).json({ error: 'የቅጹ መረጃ ትክክል አይደለም።' });
+        return;
+      }
+      createdRows.push({
         ...cleanFields,
         id: `${formKey}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
         rowStatus: supervisor ? 'APPROVED' : 'PENDING',
         ...(supervisor
           ? { approvedBy: acc.fullNameAm, approvedDate: todayDate }
           : {}),
-      };
-    });
+      });
+    }
 
     await mutateDatabase((db) => {
       db.forms[formKey].push(...createdRows);
@@ -1573,14 +1645,11 @@ portalRoutes.patch(
       res.status(400).json({ error: 'የቅጽ ቁጥር ትክክል አይደለም።' });
       return;
     }
-    const rowInput = (req.body?.row ?? req.body ?? {}) as Record<string, unknown>;
-    const {
-      id: _ignoredId,
-      rowStatus: _ignoredStatus,
-      approvedBy: _ignoredBy,
-      approvedDate: _ignoredDate,
-      ...cleanUpdates
-    } = rowInput;
+    const cleanUpdates = sanitizeFormRowFields(req.body?.row ?? req.body);
+    if (!cleanUpdates) {
+      res.status(400).json({ error: 'የቅጹ መረጃ ትክክል አይደለም።' });
+      return;
+    }
 
     const supervisor = isSupervisorRole(acc);
     const todayDate = getTodayIso();
@@ -1703,9 +1772,6 @@ portalRoutes.post(
     const attendanceNotes = typeof body.attendanceNotes === 'string' ? body.attendanceNotes.trim() : '';
     const compositionNotes = typeof body.compositionNotes === 'string' ? body.compositionNotes.trim() : '';
     const fileUrl = typeof body.fileUrl === 'string' ? body.fileUrl.trim() : '';
-    const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : '';
-    const fileMimeType = typeof body.fileMimeType === 'string' ? body.fileMimeType.trim() : '';
-    const fileSizeBytes = Number(body.fileSizeBytes || 0);
     const sha256 = typeof body.sha256 === 'string' ? body.sha256.trim() : '';
 
     if (!Number.isInteger(slot) || slot < 1 || slot > 12) {
@@ -1795,9 +1861,10 @@ portalRoutes.post(
       attendanceNotes,
       compositionNotes,
       fileUrl,
-      fileName: fileName || fileMeta.originalName,
-      fileMimeType: fileMimeType || fileMeta.mimeType,
-      fileSizeBytes: fileSizeBytes || fileMeta.sizeBytes,
+      // Trust the stored upload metadata rather than client-supplied values.
+      fileName: safeDisplayFileName(fileMeta.originalName),
+      fileMimeType: fileMeta.mimeType,
+      fileSizeBytes: fileMeta.sizeBytes,
       sha256: sha256.toLowerCase(),
       uploadedById: acc.id,
       uploadedByName: acc.fullNameAm,

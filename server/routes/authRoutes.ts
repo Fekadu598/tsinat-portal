@@ -45,11 +45,23 @@ const LOGIN_FAILURES = new Map<string, number[]>();
 const LOGIN_MAX_FAILURES = 8;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 
-function loginThrottleKey(req: { ip?: string; headers: any }, accountId: string): string {
-  const forwarded = typeof req.headers?.['x-forwarded-for'] === 'string'
-    ? req.headers['x-forwarded-for'].split(',')[0].trim()
-    : '';
-  return `${forwarded || req.ip || 'unknown'}:${accountId}`;
+function loginThrottleKey(
+  req: { ip?: string; socket?: { remoteAddress?: string }; headers: any },
+  accountId: string
+): string {
+  // Only Vercel's edge proxy is trusted to set X-Forwarded-For. On local or
+  // self-hosted deployments that header is client-controlled, so trusting it
+  // (including indirectly via express `req.ip` with `trust proxy`) would let an
+  // attacker bypass per-IP login throttling by rotating values.
+  const isVercel = process.env.VERCEL === '1';
+  const forwarded =
+    isVercel && typeof req.headers?.['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0].trim()
+      : '';
+  const clientIp = isVercel
+    ? forwarded || req.ip || 'unknown'
+    : req.socket?.remoteAddress || req.ip || 'unknown';
+  return `${clientIp}:${accountId}`;
 }
 
 function isLoginThrottled(key: string): boolean {
