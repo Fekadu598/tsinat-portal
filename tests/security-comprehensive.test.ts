@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import {
   PDF_BUFFER,
@@ -85,6 +86,8 @@ before(async () => {
     ['sector', 'finance'],
     ['family', 'hidasse'],
     ['family', 'birhan'],
+    ['family', 'abirhot'],
+    ['family', 'bekur_lij'],
   ];
   for (const [type, key] of logins) {
     const res = await srv.login(type, key);
@@ -752,5 +755,606 @@ describe('Secret hygiene and tracked-file checks', () => {
       assert.equal(secretAssign.test(content), false, `hardcoded secret in tracked file ${file}`);
       assert.equal(content.includes(TEST_SESSION_SECRET), false, `test secret leaked into ${file}`);
     }
+  });
+
+  it('contains no hardcoded passcodes, signing keys or private keys in git history', () => {
+    const blobIds = execFileSync('git', ['rev-list', '--objects', '--all'], {
+      cwd: APP_ROOT,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+    })
+      .split(/\r?\n/)
+      .map((line) => line.split(' ')[0])
+      .filter(Boolean);
+    const check = execFileSync('git', ['cat-file', '--batch-check'], {
+      cwd: APP_ROOT,
+      input: blobIds.join('\n'),
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+    });
+    const blobs = check
+      .split(/\r?\n/)
+      .filter((line) => line.includes(' blob '))
+      .map((line) => line.split(' ')[0]);
+    const batch = execFileSync('git', ['cat-file', '--batch'], {
+      cwd: APP_ROOT,
+      input: blobs.join('\n'),
+      maxBuffer: 1 << 29,
+    });
+    const forbidden = [
+      /\bW12#[A-Za-z0-9!@#]{4,}/,
+      /(?:SESSION_SECRET|CHAIRPERSON_PASSCODE|VICE_CHAIRPERSON_PASSCODE|DOCS_VAULT_PASSCODE|[A-Z_]*_SECTOR_PASSCODE|FAMILY_[A-Z_]*_PASSCODE)[ \t]*=[ \t]*['"]?[A-Za-z0-9!@#$%^&*_+=-]{8,}/i,
+      /scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}/,
+      /BEGIN (?:RSA |EC )?PRIVATE KEY/,
+      /\b(?:sk_live_[A-Za-z0-9]+|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})\b/,
+    ];
+    let offset = 0;
+    while (offset < batch.length) {
+      const nl = batch.indexOf(0x0a, offset);
+      if (nl === -1) break;
+      const header = batch.subarray(offset, nl).toString('utf8');
+      const size = Number(header.split(' ')[2]);
+      const content = batch.subarray(nl + 1, nl + 1 + size).toString('utf8');
+      offset = nl + 1 + size + 1;
+      for (const pattern of forbidden) {
+        assert.equal(pattern.test(content), false, `secret pattern in git blob ${header}`);
+      }
+    }
+  });
+
+  it('ships a safe deployment configuration', () => {
+    const vercel = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'vercel.json'), 'utf8'));
+    assert.deepEqual(vercel.rewrites, [
+      { source: '/api/(.*)', destination: '/api/[...path]' },
+      { source: '/(.*)', destination: '/index.html' },
+    ]);
+    assert.equal(vercel.headers, undefined, 'CORS/headers are enforced by Express middleware');
+    const handler = fs.readFileSync(path.join(APP_ROOT, 'api', '[...path].ts'), 'utf8');
+    assert.match(handler, /bodyParser:\s*false/);
+    const gitignore = fs.readFileSync(path.join(APP_ROOT, '.gitignore'), 'utf8');
+    assert.match(gitignore, /^\.vercel$/m);
+  });
+
+  it('requires SESSION_SECRET on production/Vercel deployments', () => {
+    const cwd = fs.mkdtempSync(path.join(path.dirname(APP_ROOT), 'tsinat-prod-check-'));
+    try {
+      let failed = false;
+      try {
+        const configUrl = pathToFileURL(path.join(APP_ROOT, 'server', 'config.ts')).href;
+        execFileSync(
+          process.execPath,
+          ['--import', 'tsx', '-e', `import(${JSON.stringify(configUrl)})`],
+          {
+            cwd: APP_ROOT,
+            env: {
+              ...process.env,
+              NODE_ENV: 'production',
+              VERCEL: '1',
+              SESSION_SECRET: '',
+              DATA_DIR: cwd,
+            },
+            encoding: 'utf8',
+            stdio: 'pipe',
+            timeout: 30000,
+          }
+        );
+      } catch (err: any) {
+        failed = true;
+        assert.match(String(err.stderr || err.stdout || ''), /SESSION_SECRET/);
+      }
+      assert.equal(failed, true, 'production must refuse to boot without SESSION_SECRET');
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Logout and server-side session invalidation', () => {
+  it('revokes all sessions on logout across Bearer and query-token routes', async () => {
+    const anonLogout = await srv.request('/api/auth/logout', { method: 'POST' });
+    assert.equal(anonLogout.status, 401);
+    assertNoLeaks(anonLogout.text, 'anonymous logout');
+
+    // Use a dedicated throwaway account so revoking its session generation
+    // cannot interfere with the shared role tokens used by other test cases.
+    const sup = tokens['oversight:chairperson'];
+    const uniquePass = `Logout#Pass_${crypto.randomBytes(6).toString('hex')}`;
+    const created = await srv.request('/api/accounts', {
+      method: 'POST',
+      token: sup,
+      body: {
+        fullNameAm: 'የመውጫ ፈተና አባል',
+        role: 'MEMBER',
+        familyId: 1,
+        password: uniquePass,
+      },
+    });
+    assert.equal(created.status, 201);
+    const accountId = created.json.account.id;
+    const loginAsMember = async () => {
+      const res = await srv.request('/api/auth/login', {
+        method: 'POST',
+        body: {
+          accountId,
+          expectedRole: 'MEMBER',
+          expectedFamilyId: 1,
+          password: uniquePass,
+        },
+      });
+      return { ...res, token: res.json?.token as string | undefined };
+    };
+
+    const first = await loginAsMember();
+    // Distinct iat ensures two independently issued tokens (same session generation).
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const second = await loginAsMember();
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+    assert.notEqual(first.token, second.token);
+    assert.equal((await srv.request('/api/auth/me', { token: first.token })).status, 200);
+    assert.equal((await srv.request('/api/auth/me', { token: second.token })).status, 200);
+
+    // Query-string file tokens are validated against the same session generation.
+    const priv = await uploadPdf({ token: second.token! });
+    assert.equal(priv.status, 201);
+    const queryAllowed = await srv.request(
+      `/api/files/${priv.json.id}?token=${encodeURIComponent(second.token!)}`
+    );
+    assert.equal(queryAllowed.status, 200, 'owner may read own file before logout');
+
+    const logout = await srv.request('/api/auth/logout', {
+      method: 'POST',
+      token: first.token,
+    });
+    assert.equal(logout.status, 200);
+    assert.equal(logout.json.ok, true);
+
+    for (const token of [first.token!, second.token!]) {
+      for (const route of ['/api/auth/me', '/api/workspace']) {
+        const res = await srv.request(route, { token });
+        assert.equal(res.status, 401, `revoked token must not access ${route}`);
+        assertNoLeaks(res.text, `revoked ${route}`);
+      }
+      const write = await srv.request('/api/files', {
+        method: 'POST',
+        token,
+        body: {
+          fileName: 'revoked.pdf',
+          mimeType: 'application/pdf',
+          base64Data: `data:application/pdf;base64,${PDF_BUFFER.toString('base64')}`,
+        },
+      });
+      assert.equal(write.status, 401, 'revoked token must not upload');
+      const queryDenied = await srv.request(
+        `/api/files/${priv.json.id}?token=${encodeURIComponent(token!)}`
+      );
+      assert.equal(queryDenied.status, 401, 'revoked query token must not download files');
+      assertNoLeaks(queryDenied.text, 'revoked query download');
+    }
+
+    const relogin = await loginAsMember();
+    assert.equal(relogin.status, 200);
+    assert.equal((await srv.request('/api/auth/me', { token: relogin.token })).status, 200);
+  });
+
+  it('revokes other sessions on self password change and on supervisor password reset', async () => {
+    const sup = tokens['oversight:chairperson'];
+    const uniquePass = `Member#Pass_${crypto.randomBytes(6).toString('hex')}`;
+    const created = await srv.request('/api/accounts', {
+      method: 'POST',
+      token: sup,
+      body: {
+        fullNameAm: 'የፈተና አባል',
+        role: 'MEMBER',
+        familyId: 1,
+        password: uniquePass,
+      },
+    });
+    assert.equal(created.status, 201);
+    const accountId = created.json.account.id;
+
+    const loginAsMember = (password: string) =>
+      srv.request('/api/auth/login', {
+        method: 'POST',
+        body: {
+          accountId,
+          expectedRole: 'MEMBER',
+          expectedFamilyId: 1,
+          password,
+        },
+      });
+    const s1 = await loginAsMember(uniquePass);
+    const s2 = await loginAsMember(uniquePass);
+    assert.equal(s1.status, 200);
+    assert.equal(s2.status, 200);
+
+    const nextPass = `Changed#Pass_${crypto.randomBytes(6).toString('hex')}`;
+    const change = await srv.request('/api/auth/change-password', {
+      method: 'POST',
+      token: s1.json.token,
+      body: { currentPassword: uniquePass, newPassword: nextPass },
+    });
+    assert.equal(change.status, 200);
+    assert.ok(change.json.token, 'current session receives a fresh token');
+    assert.equal((await srv.request('/api/auth/me', { token: s1.json.token })).status, 401);
+    assert.equal((await srv.request('/api/auth/me', { token: s2.json.token })).status, 401);
+    assert.equal((await srv.request('/api/auth/me', { token: change.json.token })).status, 200);
+    assert.equal((await loginAsMember(uniquePass)).status, 401);
+
+    const resetPass = `Reset#Pass_${crypto.randomBytes(6).toString('hex')}`;
+    const adminReset = await srv.request(`/api/accounts/${accountId}`, {
+      method: 'PATCH',
+      token: sup,
+      body: { password: resetPass, confirmPassword: resetPass },
+    });
+    assert.equal(adminReset.status, 200);
+    assert.equal((await srv.request('/api/auth/me', { token: change.json.token })).status, 401);
+  });
+
+  it('enforces the strengthened minimum passcode length on password creation endpoints', async () => {
+    const sup = tokens['oversight:chairperson'];
+    const weakRegister = await srv.request('/api/auth/register-member', {
+      method: 'POST',
+      token: sup,
+      body: { fullNameAm: 'Short Pass', familyId: 1, password: 'abcd' },
+    });
+    assert.equal(weakRegister.status, 400);
+    const weakManaged = await srv.request('/api/accounts', {
+      method: 'POST',
+      token: sup,
+      body: { fullNameAm: 'Short Pass', role: 'MEMBER', familyId: 1, password: '1234' },
+    });
+    assert.equal(weakManaged.status, 400);
+    const lockedVault = await srv.request('/api/auth/vault/setup', {
+      method: 'POST',
+      token: sup,
+      body: { password: 'abcd' },
+    });
+    assert.equal(lockedVault.status, 409, 'env-managed vault passcode cannot be replaced');
+    const lockedChange = await srv.request('/api/auth/change-password', {
+      method: 'POST',
+      token: tokens['family:abirhot'],
+      body: {
+        currentPassword: TEST_PASSCODES.FAMILY_ABIRHOT_PASSCODE,
+        newPassword: 'abcd',
+      },
+    });
+    assert.equal(lockedChange.status, 400, 'weak new passcode must be rejected');
+
+    // Non-env-managed accounts must reject short new passwords with 400.
+    const uniquePass = `Length#Pass_${crypto.randomBytes(6).toString('hex')}`;
+    const created = await srv.request('/api/accounts', {
+      method: 'POST',
+      token: sup,
+      body: {
+        fullNameAm: 'የርዝመት ፈተና አባል',
+        role: 'MEMBER',
+        familyId: 1,
+        password: uniquePass,
+      },
+    });
+    assert.equal(created.status, 201);
+    const login = await srv.request('/api/auth/login', {
+      method: 'POST',
+      body: {
+        accountId: created.json.account.id,
+        expectedRole: 'MEMBER',
+        expectedFamilyId: 1,
+        password: uniquePass,
+      },
+    });
+    assert.equal(login.status, 200);
+    const shortNew = await srv.request('/api/auth/change-password', {
+      method: 'POST',
+      token: login.json.token,
+      body: { currentPassword: uniquePass, newPassword: 'abcd' },
+    });
+    assert.equal(shortNew.status, 400);
+  });
+
+  it('requires supervisor authorization for member self-registration endpoint', async () => {
+    const body = {
+      fullNameAm: 'ያልተፈቀደ አባል',
+      familyId: 1,
+      password: `Unauth#Pass_${crypto.randomBytes(6).toString('hex')}`,
+    };
+    const anon = await srv.request('/api/auth/register-member', {
+      method: 'POST',
+      body,
+    });
+    assert.equal(anon.status, 401, 'anonymous registration must be denied');
+    assertNoLeaks(anon.text, 'anonymous register-member');
+
+    const nonSupervisor = await srv.request('/api/auth/register-member', {
+      method: 'POST',
+      token: tokens['family:hidasse'],
+      body,
+    });
+    assert.equal(nonSupervisor.status, 403, 'family chair must not register accounts');
+    assertNoLeaks(nonSupervisor.text, 'family register-member');
+
+    const supervisor = await srv.request('/api/auth/register-member', {
+      method: 'POST',
+      token: tokens['oversight:chairperson'],
+      body,
+    });
+    assert.equal(supervisor.status, 201, 'supervisor may still register a member');
+    assert.equal(supervisor.json.account.role, 'MEMBER');
+    assert.equal(supervisor.json.account.familyId, 1);
+  });
+});
+
+describe('Exhaustive IDOR and privilege-escalation matrix', () => {
+  it('enforces vertical privilege boundaries across all supervisor-only endpoints', async () => {
+    const nonSupervisors = [
+      tokens['sector:politics'],
+      tokens['sector:organization'],
+      tokens['sector:finance'],
+      tokens['family:hidasse'],
+      tokens['family:birhan'],
+      tokens['family:abirhot'],
+      tokens['family:bekur_lij'],
+    ];
+    const supervisorOnly: Array<[string, string, any?]> = [
+      ['POST', '/api/accounts', { fullNameAm: 'Escalate', role: 'CHAIRPERSON', password: 'Escalate#1234' }],
+      ['PATCH', '/api/accounts/acc-vchair', { fullNameAm: 'Hijack' }],
+      ['DELETE', '/api/accounts/acc-vchair'],
+      ['PATCH', '/api/documents/nonexistent/approve', {}],
+      ['PATCH', '/api/documents/nonexistent/public', { isPublic: true }],
+      ['POST', '/api/auth/vault/setup', { password: 'Vault#Escalate123' }],
+      ['POST', '/api/auth/vault/verify', { password: 'guess' }],
+      ['POST', '/api/auth/vault/change', { currentPassword: 'a', newPassword: 'Vault#Escalate123' }],
+      ['POST', '/api/auth/register-member', { fullNameAm: 'Escalate', familyId: 1, password: 'Escalate#1234' }],
+      ['PATCH', '/api/forms/form8/approve', {}],
+      ['PATCH', '/api/forms/form8/batch-approve', { rowIds: [] }],
+    ];
+    for (const token of nonSupervisors) {
+      for (const [method, urlPath, body] of supervisorOnly) {
+        const res = await srv.request(urlPath, { method, token, body });
+        assert.equal(res.status, 403, `${method} ${urlPath} must deny non-supervisor`);
+        assertNoLeaks(res.text, `${method} ${urlPath}`);
+      }
+    }
+
+    // Organization official forms are managed only by supervisors and the
+    // organization coordinator; other sectors and families get 403.
+    const orgFormsEndpoints: Array<[string, string, any]> = [
+      ['POST', '/api/forms/form8', { row: { fullName: 'Test' } }],
+      ['POST', '/api/forms/form8/batch-delete', { rowIds: [] }],
+      ['PATCH', '/api/forms/form8/nonexistent', { row: { fullName: 'Test' } }],
+    ];
+    for (const token of nonSupervisors.filter((t) => t !== tokens['sector:organization'])) {
+      for (const [method, urlPath, body] of orgFormsEndpoints) {
+        const res = await srv.request(urlPath, { method, token, body });
+        assert.equal(res.status, 403, `${method} ${urlPath} must deny non-org actor`);
+        assertNoLeaks(res.text, `${method} ${urlPath}`);
+      }
+    }
+  });
+
+  it('isolates workspace data strictly by role, sector and family (including all four families)', async () => {
+    const wsChair = await srv.request('/api/workspace', { token: tokens['oversight:chairperson'] });
+    assert.equal(wsChair.status, 200);
+    assert.ok(wsChair.json.accounts.length >= 9, 'supervisor sees account directory');
+    assertNoLeaks(wsChair.text, 'supervisor workspace');
+
+    for (const fam of ['hidasse', 'birhan', 'abirhot', 'bekur_lij']) {
+      const famId = { hidasse: 1, birhan: 2, abirhot: 3, bekur_lij: 4 }[fam];
+      const ws = await srv.request('/api/workspace', { token: tokens[`family:${fam}`] });
+      assert.equal(ws.status, 200, `workspace ${fam}`);
+      assert.equal(ws.json.accounts.length, 1);
+      assert.equal(ws.json.accounts[0].familyId, famId);
+      assert.equal(ws.json.accounts[0].role, 'FAMILY_CHAIR');
+      assert.deepEqual(ws.json.forms.form8, [], `${fam} must not see official forms`);
+      assert.equal(
+        ws.json.familyMeetingMinutes.every((m: any) => m.familyId === famId),
+        true,
+        `${fam} must only see own family minutes`
+      );
+      assert.equal(
+        ws.json.members.every((m: any) => Number(m.familyId) === famId),
+        true,
+        `${fam} must only see own family members`
+      );
+      assert.equal(ws.json.sectorTasks.length, 0, `${fam} must not see sector tasks`);
+      assertNoLeaks(ws.text, `${fam} workspace`);
+    }
+
+    for (const sector of ['politics', 'organization', 'finance']) {
+      const ws = await srv.request('/api/workspace', { token: tokens[`sector:${sector}`] });
+      assert.equal(ws.status, 200, `workspace ${sector}`);
+      assert.equal(ws.json.accounts.length, 1);
+      assert.equal(
+        ws.json.sectorTasks.every((t: any) => t.sectorId === sector),
+        true,
+        `${sector} must only see own sector tasks`
+      );
+      assert.equal(
+        ws.json.committeeNotes.every((n: any) => n.committeeId.endsWith(`${sector === 'politics' ? 'politics' : sector === 'organization' ? 'organization' : 'finance'}_news`)),
+        true,
+        `${sector} must only see own committee notes`
+      );
+      if (sector !== 'finance') {
+        assert.equal(ws.json.committees.length, 0, `${sector} must not see committees registry`);
+      }
+      if (sector === 'finance') {
+        assert.equal(
+          ws.json.members.every((m: any) => Object.keys(m).length === 5),
+          true,
+          'finance sees only payment breakdown fields'
+        );
+      }
+      assertNoLeaks(ws.text, `${sector} workspace`);
+    }
+  });
+
+  it('blocks cross-sector and cross-family document reads/writes/patches/deletes', async () => {
+    const created: Record<string, string> = {};
+    for (const sector of ['politics', 'organization', 'finance']) {
+      const res = await srv.request('/api/documents', {
+        method: 'POST',
+        token: tokens[`sector:${sector}`],
+        body: { titleAm: `${sector} sector doc`, scope: 'SECTOR', sectorId: sector },
+      });
+      assert.equal(res.status, 201, `create ${sector} doc`);
+      created[sector] = res.json.document.id;
+    }
+    for (const fam of ['hidasse', 'birhan', 'abirhot', 'bekur_lij']) {
+      const famId = { hidasse: 1, birhan: 2, abirhot: 3, bekur_lij: 4 }[fam];
+      const res = await srv.request('/api/documents', {
+        method: 'POST',
+        token: tokens[`family:${fam}`],
+        body: { titleAm: `${fam} family doc`, scope: 'FAMILY', familyId: famId },
+      });
+      assert.equal(res.status, 201, `create ${fam} doc`);
+      created[fam] = res.json.document.id;
+    }
+
+    for (const [sector, docId] of Object.entries(created)) {
+      for (const [method, urlPath] of [
+        ['DELETE', `/api/documents/${docId}`],
+        ['PATCH', `/api/documents/${docId}/approve`],
+        ['PATCH', `/api/documents/${docId}/public`],
+      ] as const) {
+        for (const [actor, token] of Object.entries(tokens)) {
+          const ownsSector = actor === `sector:${sector}`;
+          const ownsFamily = actor === `family:${sector}`;
+          const isSupervisor = actor.startsWith('oversight:');
+          if (isSupervisor || ownsSector || ownsFamily) continue;
+          const res = await srv.request(urlPath, {
+            method,
+            token,
+            body: urlPath.endsWith('/public') ? { isPublic: true } : undefined,
+          });
+          assert.equal(res.status, 403, `${actor} must not ${method} ${urlPath}`);
+          assertNoLeaks(res.text, `${actor} ${method} ${urlPath}`);
+        }
+      }
+    }
+  });
+
+  it('blocks cross-family meeting-minutes uploads, review and deletion', async () => {
+    const upload = await uploadPdf({ token: tokens['family:hidasse'] });
+    assert.equal(upload.status, 201);
+    const body = {
+      slot: 12,
+      meetingDate: '2026-12-20',
+      discussionTopic: 'security check',
+      fileUrl: upload.json.url,
+      sha256: upload.json.sha256,
+    };
+    const create = await srv.request('/api/families/1/meeting-minutes', {
+      method: 'POST',
+      token: tokens['family:hidasse'],
+      body,
+    });
+    assert.equal(create.status, 201, 'own family may upload minute');
+    const minuteId = create.json.record.id;
+
+    for (const other of ['birhan', 'abirhot', 'bekur_lij']) {
+      const crossCreate = await srv.request('/api/families/1/meeting-minutes', {
+        method: 'POST',
+        token: tokens[`family:${other}`],
+        body,
+      });
+      assert.equal(crossCreate.status, 403, `${other} cannot write to family 1 minutes`);
+      const crossReview = await srv.request('/api/families/1/meeting-minutes/12/review', {
+        method: 'PATCH',
+        token: tokens[`family:${other}`],
+        body: { secure: false },
+      });
+      assert.equal(crossReview.status, 403, `${other} cannot review family 1 minutes`);
+      const crossDelete = await srv.request(
+        `/api/families/1/meeting-minutes/${encodeURIComponent(minuteId)}`,
+        { method: 'DELETE', token: tokens[`family:${other}`] }
+      );
+      assert.equal(crossDelete.status, 403, `${other} cannot delete family 1 minutes`);
+    }
+    const wrongFamily = await srv.request('/api/families/2/meeting-minutes/12/review', {
+      method: 'PATCH',
+      token: tokens['family:hidasse'],
+      body: { secure: false },
+    });
+    assert.ok([403, 404].includes(wrongFamily.status));
+  });
+
+  it('denies cross-role access to private uploaded files via Bearer and query tokens', async () => {
+    const upload = await uploadPdf({
+      token: tokens['family:hidasse'],
+      fileName: 'hidasse-private.pdf',
+    });
+    assert.equal(upload.status, 201);
+    const fileUrl = `/api/files/${upload.json.id}`;
+    const anonymous = await srv.request(fileUrl);
+    assert.equal(anonymous.status, 401);
+    assertNoLeaks(anonymous.text, 'anonymous private file');
+
+    for (const [actor, token] of Object.entries(tokens)) {
+      const expected = actor === 'family:hidasse' || actor.startsWith('oversight:') ? 200 : 403;
+      const bearer = await srv.request(fileUrl, { token });
+      assert.equal(bearer.status, expected, `${actor} Bearer ${fileUrl}`);
+      const query = await srv.request(`${fileUrl}?token=${encodeURIComponent(token)}`);
+      assert.equal(query.status, expected, `${actor} query ${fileUrl}`);
+      assertNoLeaks(query.text, `${actor} private file`);
+    }
+    const cache = await srv.request(`${fileUrl}?token=${encodeURIComponent(tokens['family:hidasse'])}`);
+    assert.equal(cache.headers.get('cache-control'), 'private, no-store');
+  });
+});
+
+describe('Additional traversal, pollution and payload edge cases', () => {
+  it('rejects null bytes, encoded slashes and double-encoded traversal in file IDs', async () => {
+    const probes = [
+      '/api/files/..%2F.env',
+      '/api/files/%2e%2e%2f.env',
+      '/api/files/..%5C.env',
+      '/api/files/file_123%00.pdf',
+      '/api/files/file_123%2500.pdf',
+      '/api/files/%252e%252e%252fpackage.json',
+      '/api/files/' + 'A'.repeat(512),
+    ];
+    for (const probe of probes) {
+      const res = await srv.request(probe, { token: tokens['oversight:chairperson'] });
+      assert.ok([400, 404].includes(res.status), `${probe} returned ${res.status}`);
+      assertNoLeaks(res.text, probe);
+      assertSecurityHeaders(res, probe);
+    }
+  });
+
+  it('prevents prototype pollution from top-level JSON and query payloads', async () => {
+    const before = ({} as any).polluted;
+    const payloads: any[] = [
+      JSON.parse('{"__proto__":{"polluted":"yes"}}'),
+      JSON.parse('{"constructor":{"prototype":{"polluted":"yes"}}}'),
+      JSON.parse('{"prototype":{"polluted":"yes"}}'),
+    ];
+    for (const body of payloads) {
+      const res = await srv.request('/api/documents', {
+        method: 'POST',
+        token: tokens['oversight:chairperson'],
+        body,
+      });
+      assert.ok([201, 400].includes(res.status));
+      assertNoLeaks(res.text, 'polluted document response');
+    }
+    const queryPollution = await srv.request(
+      '/api/public?__proto__[polluted]=yes&constructor[prototype][polluted]=yes'
+    );
+    assert.equal(queryPollution.status, 200);
+    assert.equal(({} as any).polluted, before);
+    assert.equal(({} as any).prototype, undefined);
+  });
+
+  it('handles oversized query strings and repeated malicious parameters without leaking', async () => {
+    const longQuery = `/api/public?q=${'A'.repeat(12000)}`;
+    const big = await srv.request(longQuery);
+    assert.ok([200, 400, 414, 431].includes(big.status), `oversized query returned ${big.status}`);
+    assertNoLeaks(big.text, 'oversized query');
+
+    const repeated = `/api/public?${Array.from({ length: 60 }, (_, i) => `x${i}=${XSS_PAYLOADS[i % XSS_PAYLOADS.length]}`).join('&')}`;
+    const res = await srv.request(repeated);
+    assert.equal(res.status, 200);
+    assertNoLeaks(res.text, 'repeated XSS query');
+    assertSecurityHeaders(res, 'repeated XSS query');
   });
 });

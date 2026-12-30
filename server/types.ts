@@ -30,6 +30,7 @@ export interface ServerAccountRecord {
   personalPlan?: string;
   avatarUrl?: string;
   createdAt: string;
+  sessionVersion?: number;
 }
 
 export interface PublicAccountSummary {

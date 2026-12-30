@@ -42,6 +42,17 @@
     --font-display: 'Noto Sans Ethiopic', 'Outfit', system-ui, sans-serif;
     --font-sans: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', 'Abyssinica SIL', 'Nyala', system-ui, -apple-system, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Phone-first fluid shell metrics (expand smoothly to desktop). */
+    --app-gutter-x: clamp(0.75rem, 2.3vw, 2rem);
+    --app-gutter-top: clamp(1rem, 2.2vw, 2.5rem);
+    --app-gutter-bottom: clamp(2.5rem, 4vw, 2.5rem);
+    --app-bottom-bar: 4.25rem;
+    --toast-bottom: calc(var(--app-bottom-bar) + var(--safe-bottom) + 0.75rem);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
   }
 
   html {
@@ -50,6 +61,7 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
     /* Mobile-first guard: nothing should create unintended page-level horizontal scroll.
        `clip` (unlike `hidden`) does not create a scroll container, so sticky headers work. */
     max-width: 100%;
@@ -62,6 +74,7 @@
     line-height: 1.65;
     max-width: 100%;
     overflow-x: clip;
+    min-height: 100dvh;
   }
 
   :lang(am) {
@@ -111,6 +124,35 @@
 }
 
 /* ==========================================================================
+   Phone-first shell — fluid gutters, native bottom navigation, safe areas
+   ========================================================================== */
+
+main {
+  padding-inline: var(--app-gutter-x) !important;
+  padding-top: var(--app-gutter-top) !important;
+  padding-bottom: calc(var(--app-bottom-bar) + var(--safe-bottom) + 1.5rem) !important;
+  overflow-x: clip;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --toast-bottom: 1.5rem;
+  }
+
+  main {
+    padding-bottom: var(--app-gutter-bottom) !important;
+  }
+}
+
+/* Phone-size radii keep more content visible without changing the desktop look. */
+@media (max-width: 639px) {
+  :root {
+    --radius-card: 0.875rem;
+    --radius-control: 0.6875rem;
+  }
+}
+
+/* ==========================================================================
    Global comfort layer — readable Amharic, calm surfaces, smooth scrolling
    ========================================================================== */
 
@@ -135,6 +177,13 @@ main li {
   line-height: 1.65;
 }
 
+main :lang(am) p,
+main :lang(am) li,
+html[lang='am'] main p,
+html[lang='am'] main li {
+  line-height: 1.7;
+}
+
 /* Visible keyboard focus on every interactive control. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--color-brand-primary);
@@ -144,13 +193,18 @@ main li {
 
 /* Comfortable 44px+ tap targets for actions and form controls on touch screens.
    Only compact/icon buttons get a 44px min-width so labelled buttons, tabs and
-   table actions never force wide rows on 360px phones. */
-@media (max-width: 1023px) {
+   table actions never force wide rows on 320px phones. */
+@media (max-width: 1023px), (pointer: coarse) {
   .tap-target,
   main button,
-  main button[class*="rounded-["],
-  main a[class*="rounded-["],
-  main [role="tab"] {
+  main a[class*="rounded-"],
+  main [role="tab"],
+  [role="dialog"] button,
+  [role="dialog"] a[class*="rounded-"],
+  [role="dialog"] input:not([type="checkbox"]):not([type="radio"]),
+  [role="dialog"] select,
+  main input:not([type="checkbox"]):not([type="radio"]),
+  main select {
     min-height: 44px;
     touch-action: manipulation;
   }
@@ -158,14 +212,44 @@ main li {
   .tap-target,
   main button[aria-label],
   main button[class*="px-1"],
-  main button[class*="p-1"] {
+  main button[class*="px-2"],
+  main button[class*="p-1"],
+  [role="dialog"] button[aria-label],
+  [role="dialog"] button[class*="px-1"],
+  [role="dialog"] button[class*="px-2"],
+  [role="dialog"] button[class*="p-1"] {
     min-width: 44px;
   }
 
-  main input:not([type="checkbox"]),
-  main select {
-    min-height: 44px;
-    max-width: 100%;
+  /* Keep small checkboxes/radios visually compact while giving them a 44px tap area. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    position: relative;
+    width: 20px;
+    height: 20px;
+  }
+
+  input[type="checkbox"]::after,
+  input[type="radio"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Prevent iOS Safari from zooming the viewport when focusing small form controls. */
+@media (max-width: 767px) {
+  main input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  main select,
+  main textarea,
+  [role='dialog'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  [role='dialog'] select,
+  [role='dialog'] textarea {
+    font-size: 16px;
   }
 }
 
@@ -174,18 +258,16 @@ main li {
    navigation drawer (which uses lg:hidden). */
 [role='dialog']:not(.lg\:hidden) {
   z-index: 80;
-  padding: calc(1rem + env(safe-area-inset-top))
-    calc(1rem + env(safe-area-inset-right))
-    calc(1rem + env(safe-area-inset-bottom))
-    calc(1rem + env(safe-area-inset-left));
+  padding: calc(0.75rem + var(--safe-top))
+    calc(0.75rem + var(--safe-right))
+    calc(0.75rem + var(--safe-bottom))
+    calc(0.75rem + var(--safe-left));
 }
 
 [role='dialog']:not(.lg\:hidden) > div:not(.fixed) {
   display: flex;
   flex-direction: column;
-  max-height: calc(
-    100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
-  );
+  max-height: calc(100dvh - 1.5rem - var(--safe-top) - var(--safe-bottom));
 }
 
 [role='dialog']:not(.lg\:hidden) > div:not(.fixed) > .overflow-y-auto,
@@ -195,20 +277,21 @@ main li {
   max-height: none !important;
 }
 
-/* Keep bottom content clear of the iPhone home indicator and prevent iOS
-   Safari from zooming the viewport when focusing small form controls. */
-@media (max-width: 767px) {
-  main {
-    padding-bottom: max(4rem, calc(env(safe-area-inset-bottom) + 4rem));
+/* Phone-first sheet presentation for dialogs marked .phone-sheet:
+   anchored to the thumb zone, full width, safe-area aware, desktop unchanged. */
+@media (max-width: 639px) {
+  [role='dialog'].phone-sheet {
+    align-items: flex-end;
+    padding: 0;
   }
 
-  main input:not([type='checkbox']):not([type='radio']):not([type='file']),
-  main select,
-  main textarea,
-  [role='dialog'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
-  [role='dialog'] select,
-  [role='dialog'] textarea {
-    font-size: 16px;
+  [role='dialog'].phone-sheet > div:not(.fixed) {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - var(--safe-top) - 0.5rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    border-bottom: none;
+    padding-bottom: max(1.25rem, calc(var(--safe-bottom) + 0.75rem));
   }
 }
 
@@ -292,6 +375,17 @@ main [role="tab"] {
   min-width: 100%;
 }
 
+/* Touch-friendly scroll-snap for horizontal tab strips and chip rows on phones. */
+@media (max-width: 639px) {
+  main [role='tablist'].overflow-x-auto {
+    scroll-snap-type: x proximity;
+  }
+
+  main [role='tablist'].overflow-x-auto > * {
+    scroll-snap-align: start;
+  }
+}
+
 /* Prevent date/time/select inputs and long unbroken strings from widening phone layouts. */
 main input,
 main select,
@@ -305,12 +399,8 @@ main table th {
   overflow-wrap: anywhere;
 }
 
-/* Mobile-first guardrails for small phones (360px-430px). */
+/* Mobile-first guardrails for small phones (320px-430px). */
 @media (max-width: 639px) {
-  main {
-    overflow-x: clip;
-  }
-
   main [class*="min-w-[200px]"],
   main [class*="min-w-[160px]"] {
     min-width: 0 !important;
@@ -319,6 +409,18 @@ main table th {
 
   main .grid.grid-cols-3 {
     gap: 0.5rem;
+  }
+
+  /* Action rows wrap cleanly instead of overflowing on narrow cards. */
+  main .flex.flex-wrap > button {
+    flex-shrink: 1;
+  }
+}
+
+/* Compact landscape phones (short viewport height): keep dialogs usable. */
+@media (max-height: 520px) and (max-width: 1023px) {
+  [role='dialog']:not(.lg\:hidden) > div:not(.fixed) {
+    max-height: calc(100dvh - 0.75rem);
   }
 }
 

@@ -14,6 +14,8 @@ import { deriveForm4Payment } from '../seed.ts';
 import {
   hashPassword,
   isSupervisorRole,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
   sanitizeAccount,
   verifyPassword,
 } from '../security.ts';
@@ -408,9 +410,9 @@ portalRoutes.post(
       res.status(400).json({ error: 'የተመረጠው የኃላፊነት ዓይነት ትክክል አይደለም።' });
       return;
     }
-    if (password.length < 4) {
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
       res.status(400).json({
-        error: 'ለእያንዳንዱ ሰው የግል የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+        error: 'ለእያንዳንዱ ሰው የግል የይለፍ ቃል ቢያንስ 8 እና ከ128 ቁምፊዎች መብለጥ የለበትም።',
       });
       return;
     }
@@ -511,9 +513,12 @@ portalRoutes.patch(
       familyId?: unknown;
     };
 
+    const rawPassword =
+      typeof body.password === 'string' ? body.password.trim() : '';
     const nextPassword =
-      typeof body.password === 'string' && body.password.trim().length >= 4
-        ? body.password.trim()
+      rawPassword.length >= MIN_PASSWORD_LENGTH &&
+      rawPassword.length <= MAX_PASSWORD_LENGTH
+        ? rawPassword
         : '';
     if (nextPassword) {
       if (
@@ -529,7 +534,7 @@ portalRoutes.patch(
 
     if (
       typeof body.password === 'string' &&
-      body.password.trim().length > 128
+      rawPassword.length > MAX_PASSWORD_LENGTH
     ) {
       res.status(400).json({
         error: 'የይለፍ ቃል ከ128 ቁምፊ መብለጥ የለበትም።',
@@ -539,11 +544,11 @@ portalRoutes.patch(
 
     if (
       typeof body.password === 'string' &&
-      body.password.trim().length > 0 &&
-      body.password.trim().length < 4
+      rawPassword.length > 0 &&
+      rawPassword.length < MIN_PASSWORD_LENGTH
     ) {
       res.status(400).json({
-        error: 'የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+        error: 'የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።',
       });
       return;
     }
@@ -630,6 +635,8 @@ portalRoutes.patch(
       }
       if (nextPassword) {
         target.passwordHash = hashPassword(nextPassword);
+        // Revoke all active sessions of this account after an admin password reset.
+        target.sessionVersion = (target.sessionVersion ?? 0) + 1;
       }
       return { ok: true as const, account: sanitizeAccount(target) };
     });

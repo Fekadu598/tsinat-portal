@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -5,21 +6,21 @@ import type { Server } from 'node:http';
 
 // Configure an isolated environment BEFORE any server module is imported.
 // server/config.ts and server/env.ts capture env values at module load time.
+// Synthetic, randomly generated test fixtures — never real deployment secrets.
 export const TEST_PASSCODES = {
-  CHAIRPERSON_PASSCODE: 'Chair!Test#2026',
-  VICE_CHAIRPERSON_PASSCODE: 'Vice!Test#2026',
-  POLITICS_SECTOR_PASSCODE: 'Pol!Test#2026',
-  ORGANIZATION_SECTOR_PASSCODE: 'Org!Test#2026',
-  FINANCE_SECTOR_PASSCODE: 'Fin!Test#2026',
-  FAMILY_HIDASSE_PASSCODE: 'Hid!Test#2026',
-  FAMILY_BIRHAN_PASSCODE: 'Bir!Test#2026',
-  FAMILY_ABIRHOT_PASSCODE: 'Abr!Test#2026',
-  FAMILY_BEKUR_LIJ_PASSCODE: 'Bek!Test#2026',
-  DOCS_VAULT_PASSCODE: 'Vault!Test#2026',
+  CHAIRPERSON_PASSCODE: `SYNTHETIC_CHAIR_${crypto.randomBytes(8).toString('hex')}`,
+  VICE_CHAIRPERSON_PASSCODE: `SYNTHETIC_VICE_${crypto.randomBytes(8).toString('hex')}`,
+  POLITICS_SECTOR_PASSCODE: `SYNTHETIC_POL_${crypto.randomBytes(8).toString('hex')}`,
+  ORGANIZATION_SECTOR_PASSCODE: `SYNTHETIC_ORG_${crypto.randomBytes(8).toString('hex')}`,
+  FINANCE_SECTOR_PASSCODE: `SYNTHETIC_FIN_${crypto.randomBytes(8).toString('hex')}`,
+  FAMILY_HIDASSE_PASSCODE: `SYNTHETIC_HID_${crypto.randomBytes(8).toString('hex')}`,
+  FAMILY_BIRHAN_PASSCODE: `SYNTHETIC_BIR_${crypto.randomBytes(8).toString('hex')}`,
+  FAMILY_ABIRHOT_PASSCODE: `SYNTHETIC_ABR_${crypto.randomBytes(8).toString('hex')}`,
+  FAMILY_BEKUR_LIJ_PASSCODE: `SYNTHETIC_BEK_${crypto.randomBytes(8).toString('hex')}`,
+  DOCS_VAULT_PASSCODE: `SYNTHETIC_VAULT_${crypto.randomBytes(8).toString('hex')}`,
 } as const;
 
-export const TEST_SESSION_SECRET =
-  'test-session-secret-0123456789abcdef0123456789abcdef';
+export const TEST_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 export const TMP_ROOT = fs.mkdtempSync(
   path.join(os.tmpdir(), 'tsinat-security-tests-')

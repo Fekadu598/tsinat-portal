@@ -4,7 +4,7 @@ import path from 'path';
 /**
  * Loads .env (and .env.local when present) for local development without
  * truncating passcodes that contain an unquoted '#' (dotenv treats '#' as a
- * comment delimiter, so values like W12#Ch2026! silently became "W12" and
+ * comment delimiter, so values like MyCode#2026 silently became "MyCode" and
  * every internal login failed).
  *
  * Existing process.env values always win, so Vercel/platform secrets and

@@ -2851,7 +2851,7 @@ export const OrganizationFormsModule: React.FC = () => {
       {/* Add / Edit / Duplicate Row Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setModalOpen(false)}

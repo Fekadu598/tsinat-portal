@@ -16,10 +16,11 @@ import {
   findLoginTargetByAccountId,
 } from '../authTargets.ts';
 import type { AuthenticatedRequest } from '../middleware.ts';
-import { requireAuth } from '../middleware.ts';
+import { requireAuth, requireSupervisor } from '../middleware.ts';
 import {
   createSessionToken,
   MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
   hashPassword,
   isSupervisorRole,
   sanitizeAccount,
@@ -195,9 +196,15 @@ authRoutes.post('/bootstrap-chair', async (req, res, next) => {
 
   const password =
     typeof req.body?.password === 'string' ? req.body.password.trim() : '';
-  if (password.length < 4) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     res.status(400).json({
-      error: 'የይለፍ ቃሉ ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+      error: 'የይለፍ ቃሉ ቢያንስ 8 ቁምፊዎች መሆን አለበት።',
+    });
+    return;
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    res.status(400).json({
+      error: 'የይለፍ ቃሉ ከ128 ቁምፊ መብለጥ የለበትም።',
     });
     return;
   }
@@ -226,7 +233,7 @@ authRoutes.post('/bootstrap-chair', async (req, res, next) => {
       return {
         ok: true as const,
         account: sanitizeAccount(chair),
-        token: createSessionToken(chair.id),
+        token: createSessionToken(chair.id, chair.sessionVersion ?? 0),
       };
     });
 
@@ -483,15 +490,32 @@ authRoutes.post('/login', async (req, res) => {
   }
 
   clearLoginFailures(throttleKey);
-  const token = createSessionToken(target.id);
+  const token = createSessionToken(target.id, target.sessionVersion ?? 0);
   res.json({
     token,
     account: sanitizeAccount(target),
   });
 });
 
-// Self-registration for individual union members (scoped strictly to MEMBER role & selected family)
-authRoutes.post('/register-member', async (req, res) => {
+// Explicit logout revokes ALL previously issued sessions for this account by
+// advancing its session generation. Stateless tokens alone cannot be withdrawn,
+// so store-backed invalidation is required for real logout/security response.
+authRoutes.post('/logout', requireAuth, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    await mutateDatabase((db) => {
+      const acc = db.accounts.find((a) => a.id === req.account!.id);
+      if (acc) acc.sessionVersion = (acc.sessionVersion ?? 0) + 1;
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Supervisor-gated member registration (scoped strictly to MEMBER role & selected family).
+// Anonymous self-registration previously allowed anyone to mint a MEMBER account
+// and mutate a family's member roster; all account provisioning requires oversight.
+authRoutes.post('/register-member', requireSupervisor, async (req: AuthenticatedRequest, res) => {
   const body = (req.body ?? {}) as {
     fullNameAm?: unknown;
     familyId?: unknown;
@@ -517,9 +541,15 @@ authRoutes.post('/register-member', async (req, res) => {
     res.status(400).json({ error: 'እባክዎ ትክክለኛ ቤተሰብ ይምረጡ።' });
     return;
   }
-  if (password.length < 4) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     res.status(400).json({
-      error: 'የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+      error: 'የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።',
+    });
+    return;
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    res.status(400).json({
+      error: 'የይለፍ ቃል ከ128 ቁምፊ መብለጥ የለበትም።',
     });
     return;
   }
@@ -636,7 +666,7 @@ authRoutes.post('/register-member', async (req, res) => {
       return {
         ok: true as const,
         account: sanitizeAccount(newAcc),
-        token: createSessionToken(newAcc.id),
+        token: createSessionToken(newAcc.id, 0),
       };
     });
 
@@ -750,9 +780,15 @@ authRoutes.post(
         ? req.body.newPassword.trim()
         : '';
 
-    if (newPassword.length < 4) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
       res.status(400).json({
-        error: 'አዲሱ የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+        error: 'አዲሱ የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።',
+      });
+      return;
+    }
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      res.status(400).json({
+        error: 'የይለፍ ቃል ከ128 ቁምፊ መብለጥ የለበትም።',
       });
       return;
     }
@@ -786,14 +822,19 @@ authRoutes.post(
           };
         }
         acc.passwordHash = hashPassword(newPassword);
-        return { ok: true as const };
+        // Revoke all older sessions, then issue a fresh token for this session.
+        acc.sessionVersion = (acc.sessionVersion ?? 0) + 1;
+        return {
+          ok: true as const,
+          token: createSessionToken(acc.id, acc.sessionVersion),
+        };
       });
 
       if (!result.ok) {
         res.status(result.status).json({ error: result.error });
         return;
       }
-      res.json({ ok: true });
+      res.json({ ok: true, token: result.token });
     } catch (err) {
       next(err);
     }
@@ -819,9 +860,15 @@ authRoutes.post(
     }
     const newPassword =
       typeof req.body?.password === 'string' ? req.body.password.trim() : '';
-    if (newPassword.length < 4) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
       res.status(400).json({
-        error: 'የሰነዶች ማህደር የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+        error: 'የሰነዶች ማህደር የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።',
+      });
+      return;
+    }
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      res.status(400).json({
+        error: 'የይለፍ ቃል ከ128 ቁምፊ መብለጥ የለበትም።',
       });
       return;
     }
@@ -864,7 +911,7 @@ authRoutes.post(
       });
       return;
     }
-    if (!verifyPassword(password, db.docsVaultPasswordHash)) {
+    if (!(await verifyPasswordAsync(password, db.docsVaultPasswordHash))) {
       res.status(401).json({
         error: 'ያስገቡት የሰነዶች ማህደር የይለፍ ቃል ትክክል አይደለም።',
       });
@@ -899,9 +946,15 @@ authRoutes.post(
         ? req.body.newPassword.trim()
         : '';
 
-    if (newPassword.length < 4) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
       res.status(400).json({
-        error: 'አዲሱ የይለፍ ቃል ቢያንስ 4 ቁምፊዎች ወይም አሃዞች መሆን አለበት።',
+        error: 'አዲሱ የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።',
+      });
+      return;
+    }
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      res.status(400).json({
+        error: 'የይለፍ ቃል ከ128 ቁምፊ መብለጥ የለበትም።',
       });
       return;
     }

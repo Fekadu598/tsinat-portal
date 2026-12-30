@@ -169,7 +169,7 @@ interface AppContextValue {
     password: string;
     phone?: string;
   }) => Promise<{ ok: boolean; account?: HibretAccount; error?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
   createManagedAccount: (input: {
     fullNameAm: string;
     role: HibretRole;
@@ -550,7 +550,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const logout = () => {
+  const logout = async (): Promise<void> => {
+    // Revoke all server-side sessions for this account before clearing local state.
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Even if the server is unreachable, always clear the local session.
+    }
     // Explicit logout only.
     setAuthToken(null);
     setStoredAuthAccount(null);
@@ -641,10 +647,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     newPassword
   ) => {
     try {
-      await apiFetch('/api/auth/change-password', {
-        method: 'POST',
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
+      const res = await apiFetch<{ ok: boolean; token?: string }>(
+        '/api/auth/change-password',
+        {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        }
+      );
+      // Older sessions are revoked server-side; adopt the fresh token for this session.
+      if (res.token) setAuthToken(res.token);
       return { ok: true };
     } catch (err) {
       return {

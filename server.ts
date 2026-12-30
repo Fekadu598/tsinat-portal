@@ -22,7 +22,8 @@ const __dirname = path.dirname(__filename);
 export const app = express();
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+// Only Vercel's proxy is trusted for forwarded client/IP/proto headers.
+app.set('trust proxy', process.env.VERCEL === '1' ? 1 : false);
 app.use(securityHeadersMiddleware);
 app.use(corsMiddleware);
 app.use(compression({ threshold: 512 }));

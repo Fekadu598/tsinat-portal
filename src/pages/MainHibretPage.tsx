@@ -270,8 +270,8 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
     setVaultChecking(true);
 
     if (!hasDocsVaultPassword) {
-      if (vaultPasswordInput.length < 4) {
-        setVaultError('የሰነዶች ማህደር የይለፍ ቃል ቢያንስ 4 ቁምፊ መሆን አለበት።');
+      if (vaultPasswordInput.length < 8) {
+        setVaultError('የሰነዶች ማህደር የይለፍ ቃል ቢያንስ 8 ቁምፊ መሆን አለበት።');
         setVaultChecking(false);
         return;
       }
@@ -418,7 +418,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                   <input
                     type={showVaultPassword ? "text" : "password"}
                     required
-                    minLength={4}
+                    minLength={8}
                     value={vaultConfirmInput}
                     onChange={(e) => setVaultConfirmInput(e.target.value)}
                     placeholder={translateUi("በድጋሚ ያስገቡ...")}
@@ -762,7 +762,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
       {/* Upload Document Modal */}
       {uploadOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setUploadOpen(false)}

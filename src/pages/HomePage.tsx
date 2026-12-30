@@ -858,7 +858,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Article Reader Modal */}
       {selectedPost && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setSelectedPost(null)}
@@ -915,7 +915,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Upload News Modal */}
       {newsModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setNewsModalOpen(false)}
@@ -1060,7 +1060,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Create Call Announcement Modal */}
       {callModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setCallModalOpen(false)}

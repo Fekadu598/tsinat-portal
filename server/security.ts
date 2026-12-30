@@ -2,7 +2,8 @@ import crypto from 'crypto';
 import { SESSION_SECRET, SESSION_TTL_MS } from './config.ts';
 import type { SanitizedAccount, ServerAccountRecord } from './types.ts';
 
-export const MAX_PASSWORD_LENGTH = 256;
+export const MAX_PASSWORD_LENGTH = 128;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export function hashPassword(plain: string): string {
   if (!plain || plain.length > MAX_PASSWORD_LENGTH) {
@@ -74,6 +75,9 @@ export interface SessionTokenPayload {
   sub: string;
   iat: number;
   exp: number;
+  // Monotonic per-account session generation. Incrementing it on logout or
+  // password change invalidates every previously issued token server-side.
+  sv: number;
 }
 
 function base64UrlEncode(input: string | Buffer): string {
@@ -90,12 +94,13 @@ function base64UrlDecode(input: string): string {
   return Buffer.from(padded + '='.repeat(padLength), 'base64').toString('utf8');
 }
 
-export function createSessionToken(accountId: string): string {
+export function createSessionToken(accountId: string, sessionVersion = 0): string {
   const now = Date.now();
   const payload: SessionTokenPayload = {
     sub: accountId,
     iat: now,
     exp: now + SESSION_TTL_MS,
+    sv: sessionVersion,
   };
   const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'TSINAT' }));
   const payloadB64 = base64UrlEncode(JSON.stringify(payload));
@@ -124,7 +129,14 @@ export function verifySessionToken(token: string): SessionTokenPayload | null {
     if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
 
     const payload = JSON.parse(base64UrlDecode(payloadB64)) as SessionTokenPayload;
-    if (!payload || typeof payload.sub !== 'string' || typeof payload.exp !== 'number') {
+    if (
+      !payload ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.exp !== 'number' ||
+      typeof payload.iat !== 'number' ||
+      !Number.isInteger(payload.sv) ||
+      payload.sv < 0
+    ) {
       return null;
     }
     if (Date.now() > payload.exp) return null;

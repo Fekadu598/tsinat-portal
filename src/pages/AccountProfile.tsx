@@ -732,7 +732,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   className="h-24 w-24 sm:h-28 sm:w-28 rounded-full object-cover border-2 border-brand-primary/30 bg-slate-100 dark:bg-slate-800"
                 />
               ) : (
-                <div className="flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-brand-primary/30 bg-brand-primary text-white font-display text-2xl sm:text-3xl font-bold">
+                <div className="flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-brand-primary/30 bg-brand-primary text-white font-display text-2xl sm:text-3xl font-bold leading-relaxed">
                   {getInitials(currentAccount.fullNameAm)}
                 </div>
               )}
@@ -1120,7 +1120,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     <input
                       type={showNewPin ? "text" : "password"}
                       required
-                      minLength={4}
+                      minLength={8}
                       value={newPin}
                       onChange={(e) => setNewPin(e.target.value)}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 pr-9 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
@@ -1148,7 +1148,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                     <input
                       type={showConfirmPin ? "text" : "password"}
                       required
-                      minLength={4}
+                      minLength={8}
                       value={confirmPin}
                       onChange={(e) => setConfirmPin(e.target.value)}
                       className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 pr-9 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
@@ -1267,7 +1267,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                         <input
                           type={showVaultNewPwd ? "text" : "password"}
                           required
-                          minLength={4}
+                          minLength={8}
                           value={vaultNewPwd}
                           onChange={(e) => setVaultNewPwd(e.target.value)}
                           className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 pr-9 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
@@ -1294,7 +1294,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                       <input
                         type="password"
                         required
-                        minLength={4}
+                        minLength={8}
                         value={vaultConfirmPwd}
                         onChange={(e) => setVaultConfirmPwd(e.target.value)}
                         className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-tabular text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
@@ -1708,7 +1708,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       {/* Create Managed Account Modal */}
       {createAccOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setCreateAccOpen(false)}
@@ -1879,7 +1879,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 <input
                   type="text"
                   required
-                  minLength={4}
+                  minLength={8}
                   value={newAccPassword}
                   onChange={(e) => setNewAccPassword(e.target.value)}
                   className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono-tabular text-ink-light dark:text-ink-dark"
@@ -1909,7 +1909,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       {/* Edit Managed Account & Assign/Reset Individual Password Modal */}
       {editingAcc && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setEditingAcc(null)}
@@ -2063,7 +2063,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 </div>
                 <input
                   type="password"
-                  minLength={4}
+                  minLength={8}
                   maxLength={128}
                   value={editAccPassword}
                   onChange={(e) => setEditAccPassword(e.target.value)}
@@ -2073,7 +2073,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                 {editAccPassword.trim() && (
                   <input
                     type="password"
-                    minLength={4}
+                    minLength={8}
                     maxLength={128}
                     value={editAccPasswordConfirm}
                     onChange={(e) => setEditAccPasswordConfirm(e.target.value)}
@@ -2106,7 +2106,7 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
       {/* Live Camera Modal */}
       {cameraOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={closeCamera}

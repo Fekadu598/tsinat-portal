@@ -65,12 +65,22 @@ describe('Session token integrity', () => {
     assert.equal(verifySessionToken(`${header}.${payload}`), null);
     assert.equal(verifySessionToken('none.Undetermined.none'), null);
     assert.equal(verifySessionToken(''), null);
+
+    // Legacy tokens without a session generation claim are never accepted.
+    const legacyPayload = Buffer.from(
+      JSON.stringify({ sub: 'acc-chair', iat: Date.now(), exp: Date.now() + 1e6 })
+    ).toString('base64url');
+    const legacySig = crypto
+      .createHmac('sha256', TEST_SESSION_SECRET)
+      .update(`${header}.${legacyPayload}`)
+      .digest('base64url');
+    assert.equal(verifySessionToken(`${header}.${legacyPayload}.${legacySig}`), null);
   });
 
   it('rejects expired tokens', () => {
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'TSINAT' })).toString('base64url');
     const payload = Buffer.from(
-      JSON.stringify({ sub: 'acc-chair', iat: Date.now() - 10000, exp: Date.now() - 1 })
+      JSON.stringify({ sub: 'acc-chair', iat: Date.now() - 10000, exp: Date.now() - 1, sv: 0 })
     ).toString('base64url');
     const sig = crypto
       .createHmac('sha256', TEST_SESSION_SECRET)
@@ -129,13 +139,13 @@ describe('Local env file loader', () => {
     const file = path.join(tmp, '.env.test');
     fs.writeFileSync(
       file,
-      'TEST_HASH_PASS=W12#Ch2026!\nTEST_QUOTED="A#B"\nTEST_SKIP=existing\n# comment\n',
+      'TEST_HASH_PASS=Synthetic#Fixture_Only\nTEST_QUOTED="A#B"\nTEST_SKIP=existing\n# comment\n',
       'utf8'
     );
     process.env.TEST_SKIP = 'keep-me';
     try {
       loadLocalEnvFile(file);
-      assert.equal(process.env.TEST_HASH_PASS, 'W12#Ch2026!');
+      assert.equal(process.env.TEST_HASH_PASS, 'Synthetic#Fixture_Only');
       assert.equal(process.env.TEST_QUOTED, 'A#B');
       assert.equal(process.env.TEST_SKIP, 'keep-me');
     } finally {

@@ -10,6 +10,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MoreHorizontal,
   Moon,
   Newspaper,
   ShieldCheck,
@@ -45,6 +46,17 @@ const PUBLIC_NAV_ITEMS: Array<{
     icon: <Home className="h-4 w-4 shrink-0" />,
   },
 ];
+
+/* Short labels keep the phone bottom navigation ergonomic at 320px while the
+   sidebar and drawer retain the full institutional wording. */
+const SHORT_NAV_LABELS: Partial<Record<AppSection, string>> = {
+  home: 'የጋራ ገጽ',
+  main_hibret: 'ማህደር',
+  sectors: 'ዘርፎች',
+  families: 'ቤተሰቦች',
+  experience: 'ተሞክሮ',
+  profile: 'መገለጫ',
+};
 
 export const MainLayout: React.FC<MainLayoutProps> = ({
   activeSection,
@@ -181,12 +193,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   }, [currentAccount, isSupervisor]);
 
   const currentNav = navItems.find((i) => i.id === activeSection);
+  const showMoreInBottomBar = navItems.length > 5;
+  const bottomNavItems = navItems.slice(0, showMoreInBottomBar ? 4 : 5);
 
   const SidebarBody = (
     <div className="flex h-full flex-col justify-between bg-surface-card-light dark:bg-surface-card-dark border-r border-slate-200 dark:border-slate-800">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="h-1 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose" />
-        <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-5 pr-12 lg:pr-5">
+        <div className="border-b border-slate-200 dark:border-slate-800 px-5 pb-5 pl-5 pr-12 pt-[max(1.25rem,calc(var(--safe-top)+1rem))] lg:pr-5">
           <button
             type="button"
             onClick={() => handleNavClick('home')}
@@ -231,7 +245,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         </nav>
       </div>
 
-      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 p-4 space-y-3">
+      <div className="shrink-0 space-y-3 border-t border-slate-200 dark:border-slate-800 px-4 pt-4 pb-[max(1rem,calc(var(--safe-bottom)+0.75rem))]">
         <div className="lg:hidden">
           <LanguageSwitcher className="justify-start" />
         </div>
@@ -277,7 +291,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                logout();
+                void logout();
               }}
               className="tap-target flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-surface-card-light dark:bg-surface-card-dark px-3 py-2.5 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
@@ -318,11 +332,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             className="fixed inset-0 bg-slate-950/60"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 h-full w-80 max-w-[86vw] bg-surface-card-light dark:bg-surface-card-dark shadow-2xl">
+          <div className="relative z-10 h-full w-80 max-w-[88vw] bg-surface-card-light dark:bg-surface-card-dark shadow-2xl">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="tap-target absolute top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+              className="tap-target absolute right-3 inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+              style={{ top: 'calc(0.75rem + var(--safe-top))' }}
               aria-label={translateUi("ዝጋ")}
             >
               <X className="h-5 w-5" />
@@ -333,7 +348,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-72">
-        <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-surface-card-light/95 dark:bg-surface-card-dark/95 backdrop-blur-xs px-3 py-2 sm:h-16 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-0 lg:px-8 no-print">
+        <header
+          className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-surface-card-light/95 dark:bg-surface-card-dark/95 backdrop-blur-xs px-3 py-2 sm:h-16 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-0 lg:px-8 no-print"
+          style={{ paddingTop: 'max(0.5rem, calc(var(--safe-top) + 0.5rem))' }}
+        >
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
@@ -355,7 +373,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               </button>
             )}
             <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2.5">
-              <span className="line-clamp-2 font-display text-xs font-bold text-ink-light dark:text-ink-dark sm:truncate sm:text-sm lg:text-base">
+              <span className="line-clamp-2 text-balance font-display text-sm font-bold leading-snug text-ink-light dark:text-ink-dark sm:text-base lg:text-base">
                 {currentNav ? translateUi(currentNav.labelAm) : translateUi('የጋራ ገጽ')}
               </span>
               {currentAccount && (
@@ -435,6 +453,61 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
           {children}
         </main>
       </div>
+
+      {/* Phone-first bottom navigation: keeps primary destinations in thumb reach
+          on small phones and tablets while the desktop sidebar stays unchanged. */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-surface-card-light/95 dark:bg-surface-card-dark/95 backdrop-blur-xs shadow-[0_-6px_24px_-18px_rgb(15_23_42_/_0.4)] lg:hidden no-print"
+        style={{ paddingBottom: 'var(--safe-bottom)' }}
+        aria-label={translateUi("ዋና የዳሰሳ ምናሌ")}
+      >
+        <div className="h-0.5 w-full bg-gradient-to-r from-brand-gold via-brand-primary to-brand-rose opacity-80" />
+        <div className="mx-auto flex w-full max-w-2xl items-stretch justify-around">
+          {bottomNavItems.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`tap-target relative flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1.5 py-2 text-center text-[10px] font-semibold leading-tight transition-colors cursor-pointer ${
+                  active
+                    ? 'text-brand-primary dark:text-brand-primary-light'
+                    : 'text-ink-muted-light dark:text-ink-muted-dark'
+                }`}
+              >
+                {active && (
+                  <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-primary dark:bg-brand-primary-light" />
+                )}
+                <span
+                  className={`flex h-7 w-11 items-center justify-center rounded-full ${
+                    active ? 'bg-brand-primary-soft dark:bg-brand-primary/20' : ''
+                  }`}
+                >
+                  {item.icon}
+                </span>
+                <span className="line-clamp-1 w-full break-words">
+                  {translateUi(SHORT_NAV_LABELS[item.id] ?? item.labelAm)}
+                </span>
+              </button>
+            );
+          })}
+          {showMoreInBottomBar && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="tap-target relative flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1.5 py-2 text-center text-[10px] font-semibold leading-tight text-ink-muted-light dark:text-ink-muted-dark transition-colors cursor-pointer"
+              aria-label={translateUi("ሜኑ ክፈት")}
+            >
+              <span className="flex h-7 w-11 items-center justify-center rounded-full">
+                <MoreHorizontal className="h-4 w-4 shrink-0" />
+              </span>
+              <span className="line-clamp-1 w-full">{translateUi("ተጨማሪ")}</span>
+            </button>
+          )}
+        </div>
+      </nav>
 
       <FeedbackToast />
     </div>

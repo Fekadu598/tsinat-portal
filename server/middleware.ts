@@ -144,7 +144,10 @@ export async function attachOptionalAuth(
       if (payload) {
         const db = await ensureStoreReady();
         const acc = db.accounts.find((a) => a.id === payload.sub);
-        if (acc) req.account = acc;
+        // Reject tokens from a revoked session generation (logout / password change).
+        if (acc && (acc.sessionVersion ?? 0) === payload.sv) {
+          req.account = acc;
+        }
       }
     }
     next();

@@ -915,7 +915,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         {/* Note Modal */}
         {noteModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+            className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
             role="dialog"
             aria-modal="true"
             onClick={() => setNoteModalOpen(false)}
@@ -987,7 +987,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         {/* Draft News Modal */}
         {draftNewsModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+            className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
             role="dialog"
             aria-modal="true"
             onClick={() => setDraftNewsModalOpen(false)}
@@ -1090,7 +1090,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
         {/* Committee Document Modal */}
         {docModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+            className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
             role="dialog"
             aria-modal="true"
             onClick={() => setDocModalOpen(false)}
@@ -2367,7 +2367,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       {/* Add Task Modal */}
       {taskModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setTaskModalOpen(false)}
@@ -2450,7 +2450,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       {/* Add News Committee Note Modal */}
       {noteModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setNoteModalOpen(false)}
@@ -2522,7 +2522,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       {/* Add Sector Document Modal */}
       {docModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setDocModalOpen(false)}
@@ -2641,7 +2641,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
       {/* Finance Committees Registry Modal */}
       {committeeModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setCommitteeModalOpen(false)}

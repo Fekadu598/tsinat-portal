@@ -65,7 +65,8 @@ export const FeedbackToast: React.FC = () => {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end no-print"
+      className="pointer-events-none fixed inset-x-0 z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:items-end no-print"
+      style={{ bottom: 'var(--toast-bottom)' }}
       role="status"
       aria-live="polite"
     >

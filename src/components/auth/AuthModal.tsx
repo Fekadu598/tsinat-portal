@@ -170,7 +170,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
+      className="phone-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t(LOGIN_TEXT.login)}
@@ -239,7 +239,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     type={showSetupPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={setupPassword}
                     onChange={(e) => setSetupPassword(e.target.value)}
                     className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-2.5 pl-9 pr-11 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
@@ -263,7 +263,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type={showSetupPassword ? 'text' : 'password'}
                   required
-                  minLength={6}
+                  minLength={8}
                   value={setupConfirm}
                   onChange={(e) => setSetupConfirm(e.target.value)}
                   className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-ink-light dark:text-ink-dark focus:border-brand-primary focus:outline-none"
