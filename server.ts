@@ -127,9 +127,20 @@ export async function startServer() {
               'public, max-age=31536000, immutable'
             );
           } else if (
-            ['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest'].includes(
-              fileName
-            )
+            [
+              'index.html',
+              'sw.js',
+              'registerSW.js',
+              'manifest.json',
+              'manifest.webmanifest',
+              'apple-touch-icon.png',
+              'favicon.ico',
+              'favicon-32x32.png',
+              'icon-192.png',
+              'icon-512.png',
+              'icon-maskable-512.png',
+              'logo-prosperity.png',
+            ].includes(fileName)
           ) {
             res.setHeader('Cache-Control', 'no-cache');
           } else {
