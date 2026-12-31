@@ -157,6 +157,10 @@ const FILE_TIMEOUT_MS = 45000;
 const FAST_RETRY_WINDOW_MS = 3500;
 const inflightReads = new Map<string, Promise<unknown>>();
 
+export function clearApiReadCache(): void {
+  inflightReads.clear();
+}
+
 /**
  * Direct browser-openable URL for /api/files/*. Mobile browsers and native PDF
  * viewers do not send Authorization headers on navigation, so the session token
@@ -190,19 +194,21 @@ function fetchWithTimeout(
 
 export function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit & { fresh?: boolean } = {}
 ): Promise<T> {
-  const isMutation = Boolean(options.method && options.method !== 'GET');
+  const { fresh, ...fetchOptions } = options;
+  const isMutation = Boolean(fetchOptions.method && fetchOptions.method !== 'GET');
   // Dedupe concurrent identical GETs (multiple effects often refresh workspace at once).
-  const dedupeKey = !isMutation && !options.signal
+  // Mutations and explicit fresh reads bypass dedupe so post-action refreshes never reuse stale in-flight data.
+  const dedupeKey = !isMutation && !fresh && !fetchOptions.signal
     ? `${authToken || ''}|${API_BASE}|${path}`
     : '';
   if (dedupeKey && inflightReads.has(dedupeKey)) {
     return inflightReads.get(dedupeKey) as Promise<T>;
   }
   const run = async (): Promise<T> => {
-    const headers = new Headers(options.headers || {});
-    if (!headers.has('Content-Type') && options.body !== undefined) {
+    const headers = new Headers(fetchOptions.headers || {});
+    if (!headers.has('Content-Type') && fetchOptions.body !== undefined) {
       headers.set('Content-Type', 'application/json');
     }
     if (authToken) {
@@ -226,11 +232,11 @@ export function apiFetch<T>(
           res = await fetchWithTimeout(
             baseUrl,
             {
-              ...options,
+              ...fetchOptions,
               headers,
               credentials: 'include',
               // Never serve stale workspace/public/document lists from the HTTP cache.
-              cache: options.cache ?? (isMutation ? undefined : 'no-store'),
+              cache: fetchOptions.cache ?? (isMutation ? 'no-store' : 'no-store'),
             },
             isMutation ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS
           );

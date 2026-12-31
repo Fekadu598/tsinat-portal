@@ -5,7 +5,7 @@
   useEffect,
   useState,
 } from 'react';
-import { apiFetch, getAuthToken, readStoredAuthAccount, setAuthToken, setStoredAuthAccount } from '../services/apiClient';
+import { apiFetch, clearApiReadCache, getAuthToken, readStoredAuthAccount, setAuthToken, setStoredAuthAccount } from '../services/apiClient';
 import type {
   FamilyMeetingMinute,
   CallAnnouncement,
@@ -404,11 +404,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [theme]);
 
-  const refreshPublicAndDirectory = useCallback(async () => {
+  const refreshPublicAndDirectory = useCallback(async (options?: { fresh?: boolean }) => {
+    const fresh = options?.fresh ?? false;
+    if (fresh) clearApiReadCache();
     try {
       const [pub, dir] = await Promise.all([
-        apiFetch<PublicPayload>('/api/public'),
-        apiFetch<DirectoryPayload>('/api/auth/directory'),
+        apiFetch<PublicPayload>('/api/public', { fresh }),
+        apiFetch<DirectoryPayload>('/api/auth/directory', { fresh }),
       ]);
       setPublicNewsPosts(pub.newsPosts || []);
       setPublicDocuments(pub.publicDocuments || []);
@@ -423,9 +425,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
+  const refreshWorkspace = useCallback(async (options?: { fresh?: boolean }) => {
+    const fresh = options?.fresh ?? false;
+    if (fresh) clearApiReadCache();
     try {
-      const ws = await apiFetch<WorkspacePayload>('/api/workspace');
+      const ws = await apiFetch<WorkspacePayload>('/api/workspace', { fresh });
       setCurrentAccount(ws.account);
       setStoredAuthAccount(ws.account);
       setHasDocsVaultPassword(Boolean(ws.hasDocsVaultPassword));
@@ -450,9 +454,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     const restore = async () => {
-      await refreshPublicAndDirectory();
+      clearApiReadCache();
+      await refreshPublicAndDirectory({ fresh: true });
       if (getAuthToken()) {
-        await refreshWorkspace();
+        await refreshWorkspace({ fresh: true });
       }
     };
     void restore();
@@ -481,7 +486,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setCurrentAccount(res.account);
       setStoredAuthAccount(res.account);
       setHasChairpersonPassword(true);
-      await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+      clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
       return { ok: true, account: res.account };
     } catch (err) {
       return {
@@ -512,7 +518,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setAuthToken(res.token);
       setCurrentAccount(res.account);
       setStoredAuthAccount(res.account);
-      await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+      clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
       return { ok: true, account: res.account };
     } catch (err) {
       return {
@@ -540,7 +547,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setAuthToken(res.token);
       setCurrentAccount(res.account);
       setStoredAuthAccount(res.account);
-      await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+      clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
       return { ok: true, account: res.account };
     } catch (err) {
       return {
@@ -584,7 +592,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         method: 'POST',
         body: JSON.stringify(input),
       });
-      await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+      clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
       return { ok: true };
     } catch (err) {
       return {
@@ -603,7 +612,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         method: 'PATCH',
         body: JSON.stringify(updates),
       });
-      await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+      clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
       return { ok: true };
     } catch (err) {
       return {
@@ -620,7 +630,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       await apiFetch(`/api/accounts/${encodeURIComponent(accountId)}`, {
         method: 'DELETE',
       });
-      await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+      clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
       return { ok: true };
     } catch (err) {
       return {
@@ -639,7 +650,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     });
     setCurrentAccount(res.account);
     setStoredAuthAccount(res.account);
-    await refreshPublicAndDirectory();
+    clearApiReadCache();
+    await refreshPublicAndDirectory({ fresh: true });
   };
 
   const changePin: AppContextValue['changePin'] = async (
@@ -748,7 +760,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(post),
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const toggleNewsPublic = async (postId: string, publishedToPublic: boolean) => {
@@ -756,14 +769,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ publishedToPublic }),
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const deleteNewsPost = async (postId: string) => {
     await apiFetch(`/api/news/${encodeURIComponent(postId)}`, {
       method: 'DELETE',
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const addCallAnnouncement: AppContextValue['addCallAnnouncement'] = async (
@@ -773,7 +788,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(call),
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const toggleCallPublic = async (
@@ -784,14 +800,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ publishedToPublic }),
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const deleteCallAnnouncement = async (callId: string) => {
     await apiFetch(`/api/calls/${encodeURIComponent(callId)}`, {
       method: 'DELETE',
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const addDocument: AppContextValue['addDocument'] = async (doc) => {
@@ -799,14 +817,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(doc),
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const approveDocument = async (docId: string) => {
     await apiFetch(`/api/documents/${encodeURIComponent(docId)}/approve`, {
       method: 'PATCH',
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const toggleDocumentPublic = async (docId: string, isPublic: boolean) => {
@@ -814,14 +834,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ isPublic }),
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const deleteDocument = async (docId: string) => {
     await apiFetch(`/api/documents/${encodeURIComponent(docId)}`, {
       method: 'DELETE',
     });
-    await Promise.all([refreshWorkspace(), refreshPublicAndDirectory()]);
+    clearApiReadCache();
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const addSectorTask: AppContextValue['addSectorTask'] = async (task) => {
@@ -829,7 +851,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(task),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const updateSectorTaskStatus = async (
@@ -840,7 +863,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ status }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const addCommitteeNote: AppContextValue['addCommitteeNote'] = async (input) => {
@@ -848,7 +872,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(input),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const updateCommitteeNoteStatus: AppContextValue['updateCommitteeNoteStatus'] =
@@ -857,14 +882,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      await refreshWorkspace();
+      clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
     };
 
   const deleteCommitteeNote = async (noteId: string) => {
     await apiFetch(`/api/committee-notes/${encodeURIComponent(noteId)}`, {
       method: 'DELETE',
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const addCommitteeRegistryItem: AppContextValue['addCommitteeRegistryItem'] =
@@ -873,7 +900,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         method: 'POST',
         body: JSON.stringify(input),
       });
-      await refreshWorkspace();
+      clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
     };
 
   const updateCommitteeRegistryItem: AppContextValue['updateCommitteeRegistryItem'] =
@@ -882,14 +910,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         method: 'PATCH',
         body: JSON.stringify(updates),
       });
-      await refreshWorkspace();
+      clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
     };
 
   const deleteCommitteeRegistryItem = async (committeeId: string) => {
     await apiFetch(`/api/committees/${encodeURIComponent(committeeId)}`, {
       method: 'DELETE',
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const addFamilyActivity: AppContextValue['addFamilyActivity'] = async (
@@ -899,7 +929,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(activity),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const uploadFamilyMeetingMinute: AppContextValue['uploadFamilyMeetingMinute'] = async (input) => {
@@ -919,7 +950,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         sha256: (uploaded as any).sha256,
       }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const reviewFamilyMeetingMinute: AppContextValue['reviewFamilyMeetingMinute'] = async (familyId, id) => {
@@ -927,21 +959,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ secure: true }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const deleteFamilyMeetingMinute: AppContextValue['deleteFamilyMeetingMinute'] = async (familyId, id) => {
     await apiFetch(`/api/families/${familyId}/meeting-minutes/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const deleteFamilyActivity = async (activityId: string) => {
     await apiFetch(`/api/family-activities/${encodeURIComponent(activityId)}`, {
       method: 'DELETE',
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const addFamilyMember: AppContextValue['addFamilyMember'] = async (input) => {
@@ -949,7 +984,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(input),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const updateFamilyMember: AppContextValue['updateFamilyMember'] = async (
@@ -960,14 +996,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify(updates),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const deleteFamilyMember = async (memberId: string) => {
     await apiFetch(`/api/members/${encodeURIComponent(memberId)}`, {
       method: 'DELETE',
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const addExperienceMedia: AppContextValue['addExperienceMedia'] = async (
@@ -977,14 +1015,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify(item),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const deleteExperienceMedia = async (itemId: string) => {
     await apiFetch(`/api/experience/${encodeURIComponent(itemId)}`, {
       method: 'DELETE',
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const addFormRow: AppContextValue['addFormRow'] = async (formKey, row) => {
@@ -992,7 +1032,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify({ row }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const updateFormRow: AppContextValue['updateFormRow'] = async (
@@ -1007,7 +1048,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         body: JSON.stringify({ row: updates }),
       }
     );
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const approveFormRow: AppContextValue['approveFormRow'] = async (
@@ -1022,7 +1064,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         body: JSON.stringify({ approved }),
       }
     );
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const approveOfficialForm: AppContextValue['approveOfficialForm'] = async (
@@ -1034,7 +1077,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ approved, approveAllRows }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const bulkAddFormRows: AppContextValue['bulkAddFormRows'] = async (
@@ -1045,7 +1089,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify({ rows }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const batchApproveFormRows: AppContextValue['batchApproveFormRows'] = async (
@@ -1057,7 +1102,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'PATCH',
       body: JSON.stringify({ rowIds, approved }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const batchDeleteFormRows: AppContextValue['batchDeleteFormRows'] = async (
@@ -1068,7 +1114,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       method: 'POST',
       body: JSON.stringify({ rowIds }),
     });
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   const deleteFormRow: AppContextValue['deleteFormRow'] = async (
@@ -1081,7 +1128,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         method: 'DELETE',
       }
     );
-    await refreshWorkspace();
+    clearApiReadCache();
+    await refreshWorkspace({ fresh: true });
   };
 
   return (
