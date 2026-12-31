@@ -768,160 +768,129 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
               : translateUi("እስካሁን የተመዘገበ የቤተሰብ አባል የለም።")}
           </p>
         ) : (
-          <>
-            <div className="space-y-2.5 md:hidden">
-              {familyMembers.map((m, idx) => {
-                const isOwnRow = Boolean(
-                  ownMemberRecord && ownMemberRecord.id === m.id
-                );
-                return (
-                  <div
-                    key={m.id}
-                    className={`rounded-[var(--radius-control)] border p-3.5 space-y-2 ${
-                      isOwnRow
-                        ? "border-brand-primary/30 bg-brand-primary-soft/35 dark:bg-brand-primary/15"
-                        : "border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                          #{idx + 1}
-                        </span>
-                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink-light dark:text-ink-dark">
-                          <span>{m.nameAm}</span>
-                          {isOwnRow && (
-                            <span className="rounded bg-brand-primary px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                              {translateUi("እርስዎ")}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                      {canManageFamily && (
-                        <span className="font-mono-tabular shrink-0 text-sm font-bold text-brand-primary dark:text-brand-primary-light">
-                          {formatBirrAmount(m.monthlyContributionBirr)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                      <span>{translateUi("ፆታ")}: {m.gender ?? '-'}</span>
-                      <span>{translateUi("ኃላፊነት")}: {m.orgResponsibilityAm ?? 'አባል'}</span>
-                      {canManageFamily && (
-                        <>
-                          <span>{translateUi("ብሔር")}: {m.ethnicityAm ?? '-'}</span>
-                          <span>{translateUi("ስልክ ቁጥር")}: {m.phone}</span>
-                        </>
-                      )}
-                    </div>
-                    {canManageFamily && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(m)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-slate-800 cursor-pointer"
-                          aria-label={translateUi("አስተካክል")}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          <span>{translateUi("አስተካክል")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { void deleteFamilyMember(m.id); }}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 px-3 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                          aria-label={translateUi("ሰርዝ")}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>{translateUi("ሰርዝ")}</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="hidden max-h-[65vh] overflow-x-auto overflow-y-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 md:block">
-            <table className="w-full text-left text-xs">
+          <div
+            className="max-h-[65vh] overflow-x-auto overflow-y-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            <table
+              className="w-full text-left text-sm"
+              style={{ minWidth: canManageFamily ? 1120 : 560 }}
+            >
               <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
                 <tr>
-                  <th className="px-3 py-2.5 font-semibold">{translateUi("ተ.ቁ")}</th>
-                  <th className="px-3 py-2.5 font-semibold">{translateUi("ሙሉ ስም")}</th>
-                  <th className="px-3 py-2.5 font-semibold">{translateUi("ፆታ")}</th>
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-30 w-[52px] bg-surface-light dark:bg-slate-900 px-3 py-3 font-semibold whitespace-nowrap border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.14)]"
+                  >
+                    {translateUi("ተ.ቁ")}
+                  </th>
+                  <th
+                    scope="col"
+                    className="min-w-[240px] px-4 py-3 font-semibold whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800"
+                  >
+                    {translateUi("ሙሉ ስም")}
+                  </th>
+                  <th scope="col" className="min-w-[76px] px-3 py-3 font-semibold whitespace-nowrap">
+                    {translateUi("ፆታ")}
+                  </th>
                   {canManageFamily && (
-                    <th className="px-3 py-2.5 font-semibold">{translateUi("ብሔር")}</th>
+                    <th scope="col" className="min-w-[120px] px-3 py-3 font-semibold whitespace-nowrap">
+                      {translateUi("ብሔር")}
+                    </th>
                   )}
-                  <th className="px-3 py-2.5 font-semibold">{translateUi("ኃላፊነት")}</th>
+                  <th scope="col" className="min-w-[190px] px-3 py-3 font-semibold whitespace-nowrap">
+                    {translateUi("ኃላፊነት")}
+                  </th>
                   {canManageFamily && (
                     <>
-                      <th className="px-3 py-2.5 font-semibold text-right">{translateUi("መዋጮ (ብር)")}</th>
-                      <th className="px-3 py-2.5 font-semibold">{translateUi("ስልክ ቁጥር")}</th>
-                      <th className="px-3 py-2.5 font-semibold text-right">{translateUi("እርምጃ")}</th>
+                      <th scope="col" className="min-w-[128px] px-3 py-3 font-semibold text-right whitespace-nowrap">
+                        {translateUi("መዋጮ (ብር)")}
+                      </th>
+                      <th scope="col" className="min-w-[156px] px-3 py-3 font-semibold whitespace-nowrap">
+                        {translateUi("ስልክ ቁጥር")}
+                      </th>
+                      <th scope="col" className="min-w-[178px] px-3 py-3 font-semibold text-right whitespace-nowrap">
+                        {translateUi("እርምጃ")}
+                      </th>
                     </>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
                 {familyMembers.map((m, idx) => {
                   const isOwnRow = Boolean(
                     ownMemberRecord && ownMemberRecord.id === m.id
                   );
+                  const rowBg = isOwnRow
+                    ? "bg-brand-primary-soft/35 dark:bg-brand-primary/15"
+                    : idx % 2 === 1
+                      ? "bg-slate-50/70 dark:bg-slate-800/30"
+                      : "bg-surface-card-light dark:bg-surface-card-dark";
+                  const stickyCellClass = `${rowBg} group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/60`;
                   return (
                     <tr
                       key={m.id}
-                      className={
-                        isOwnRow
-                          ? "bg-brand-primary-soft/35 dark:bg-brand-primary/15"
-                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                      }
+                      className={`group ${rowBg} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
                     >
-                      <td className="px-3 py-2.5 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
+                      <td
+                        className={`sticky left-0 z-10 w-[52px] px-3 py-3 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.10)] ${stickyCellClass}`}
+                      >
                         {idx + 1}
                       </td>
-                      <td className="px-3 py-2.5 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap">
-                        <span>{m.nameAm}</span>
-                        {isOwnRow && (
-                          <span className="ml-2 rounded bg-brand-primary px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            {translateUi("እርስዎ")}
-                          </span>
-                        )}
+                      <td className="min-w-[240px] px-4 py-3 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800">
+                        <span className="inline-flex items-center gap-2">
+                          <span>{m.nameAm}</span>
+                          {isOwnRow && (
+                            <span className="rounded bg-brand-primary px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                              {translateUi("እርስዎ")}
+                            </span>
+                          )}
+                        </span>
                       </td>
-                      <td className="px-3 py-2.5 text-ink-light dark:text-ink-dark">
+                      <td className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap">
                         {m.gender ?? '-'}
                       </td>
                       {canManageFamily && (
-                        <td className="px-3 py-2.5 text-ink-light dark:text-ink-dark whitespace-nowrap">
+                        <td className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap">
                           {m.ethnicityAm ?? '-'}
                         </td>
                       )}
-                      <td className="px-3 py-2.5 text-ink-light dark:text-ink-dark whitespace-nowrap">
+                      <td className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap">
                         {m.orgResponsibilityAm ?? 'አባል'}
                       </td>
                       {canManageFamily && (
                         <>
-                          <td className="px-3 py-2.5 text-right font-mono-tabular text-ink-light dark:text-ink-dark">
+                          <td className="px-3 py-3 text-right font-mono-tabular text-ink-light dark:text-ink-dark whitespace-nowrap">
                             {formatBirrAmount(m.monthlyContributionBirr)}
                           </td>
-                          <td className="px-3 py-2.5 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">
+                          <td className="px-3 py-3 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">
                             {m.phone}
                           </td>
-                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(m)}
-                              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-brand-primary dark:hover:bg-slate-800 cursor-pointer"
-                              aria-label={translateUi("አስተካክል")}
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void deleteFamilyMember(m.id);
-                              }}
-                              className="ml-1 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                              aria-label={translateUi("ሰርዝ")}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                          <td className="px-3 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(m)}
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-slate-900/70 px-2.5 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-slate-800 cursor-pointer"
+                                aria-label={translateUi("አስተካክል")}
+                                title={translateUi("አስተካክል")}
+                              >
+                                <Edit3 className="h-4 w-4 shrink-0" />
+                                <span>{translateUi("አስተካክል")}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void deleteFamilyMember(m.id);
+                                }}
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-surface-light dark:bg-slate-900/70 px-2.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                                aria-label={translateUi("ሰርዝ")}
+                                title={translateUi("ሰርዝ")}
+                              >
+                                <Trash2 className="h-4 w-4 shrink-0" />
+                                <span>{translateUi("ሰርዝ")}</span>
+                              </button>
+                            </div>
                           </td>
                         </>
                       )}
@@ -930,8 +899,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 })}
               </tbody>
             </table>
-            </div>
-          </>
+          </div>
         )}
       </section>
 
