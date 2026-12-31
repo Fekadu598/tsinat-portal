@@ -14,7 +14,8 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: [
           'logo.webp',
-          'icon.svg',
+          'favicon.ico',
+          'favicon-32x32.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -33,12 +34,6 @@ export default defineConfig(() => {
           scope: '/',
           lang: 'am',
           icons: [
-            {
-              src: '/logo.webp',
-              sizes: '405x270',
-              type: 'image/webp',
-              purpose: 'any',
-            },
             {
               src: '/pwa-192x192.png',
               sizes: '192x192',
