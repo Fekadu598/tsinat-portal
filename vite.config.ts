@@ -15,12 +15,12 @@ export default defineConfig(() => {
         includeAssets: [
           'logo.webp',
           'logo-prosperity.png',
-          'favicon.ico',
-          'favicon-32x32.png',
-          'apple-touch-icon.png',
-          'icon-192.png',
-          'icon-512.png',
-          'icon-maskable-512.png',
+          'favicon-v2.ico',
+          'favicon-32x32-v2.png',
+          'apple-touch-icon-v2.png',
+          'prosperity-192-v2.png',
+          'prosperity-512-v2.png',
+          'prosperity-maskable-512-v2.png',
         ],
         manifest: {
           id: '/',
@@ -36,19 +36,19 @@ export default defineConfig(() => {
           lang: 'am',
           icons: [
             {
-              src: '/icon-192.png',
+              src: '/prosperity-192-v2.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/icon-512.png',
+              src: '/prosperity-512-v2.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/icon-maskable-512.png',
+              src: '/prosperity-maskable-512-v2.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

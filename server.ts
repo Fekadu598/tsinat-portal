@@ -133,12 +133,12 @@ export async function startServer() {
               'registerSW.js',
               'manifest.json',
               'manifest.webmanifest',
-              'apple-touch-icon.png',
-              'favicon.ico',
-              'favicon-32x32.png',
-              'icon-192.png',
-              'icon-512.png',
-              'icon-maskable-512.png',
+              'apple-touch-icon-v2.png',
+              'favicon-v2.ico',
+              'favicon-32x32-v2.png',
+              'prosperity-192-v2.png',
+              'prosperity-512-v2.png',
+              'prosperity-maskable-512-v2.png',
               'logo-prosperity.png',
             ].includes(fileName)
           ) {
