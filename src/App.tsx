@@ -28,8 +28,18 @@ const SectorsPage = lazy(() =>
 const PageLoadingFallback: React.FC = () => {
   const { t: translateUi } = useI18n();
   return (
-    <div className="rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark">
-      {translateUi("ገጹ በመጫን ላይ ነው...")}
+    <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center">
+      <img
+        src="/pwa-512x512.png?v=20270101_2"
+        alt=""
+        aria-hidden="true"
+        className="h-16 w-16 rounded-full object-cover bg-white p-1 border border-slate-200 dark:border-slate-700 shadow-sm"
+        loading="eager"
+        decoding="async"
+      />
+      <p className="mt-4 text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark">
+        {translateUi("ገጹ በመጫን ላይ ነው...")}
+      </p>
     </div>
   );
 };

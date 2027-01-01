@@ -22,6 +22,8 @@ export default defineConfig(() => {
           'favicon-16x16.png',
           'favicon-32x32.png',
           'apple-touch-icon.png',
+          'icon-192.png',
+          'icon-512.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
@@ -48,7 +50,7 @@ export default defineConfig(() => {
               urlPattern: /\/assets\/[A-Za-z0-9._-]+\.js$/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'tsinat-lazy-chunks',
+                cacheName: 'tsinat-lazy-chunks-v20270101_2',
                 expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
@@ -57,7 +59,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'google-fonts-cache',
+                cacheName: 'google-fonts-cache-v20270101_2',
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -71,7 +73,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'gstatic-fonts-cache',
+                cacheName: 'gstatic-fonts-cache-v20270101_2',
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,

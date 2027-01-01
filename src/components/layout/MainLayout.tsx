@@ -207,9 +207,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             className="flex w-full items-center gap-3 text-left cursor-pointer group"
           >
             <img
-              src="/logo.webp"
+              src="/pwa-512x512.png?v=20270101_2"
               alt={translateUi("የጽናት ሕብረት")}
               className="h-11 w-11 shrink-0 rounded-full object-cover bg-white border border-slate-200 dark:border-slate-700"
+              loading="eager"
+              decoding="async"
             />
             <div className="min-w-0">
               <p className="line-clamp-2 font-display text-[13px] font-bold leading-snug text-ink-light dark:text-ink-dark group-hover:text-brand-primary dark:group-hover:text-brand-primary-light transition-colors">
