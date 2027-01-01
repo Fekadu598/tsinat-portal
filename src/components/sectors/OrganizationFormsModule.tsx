@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n/I18nContext';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -19,6 +19,18 @@ import {
   X,
 } from 'lucide-react';
 import { type OfficialFormKey, useApp } from '../../context/AppContext';
+import {
+  memberRowBg,
+  memberStickyCellBg,
+  memberTableActionCellClass,
+  memberTableBodyClass,
+  memberTableCellClass,
+  memberTableClass,
+  memberTableHeadCellClass,
+  memberTableHeadClass,
+  memberTableScrollClass,
+  memberTableScrollStyle,
+} from '../common/memberTableStyles';
 import { FORM4_CELL_HIGHLIGHTS } from './form4CellHighlights';
 import { HIBRET_FAMILIES_META } from '../../data/hibretUiMetadata';
 import type {
@@ -616,13 +628,6 @@ export const OrganizationFormsModule: React.FC = () => {
   const [approvalFilter, setApprovalFilter] = useState<
     'ALL' | 'APPROVED' | 'PENDING'
   >('ALL');
-
-  // Progressive disclosure keeps long stacked card lists (e.g. ቅጽ 4 with 135+
-  // rows) fast and scrollable on phones while all rows stay available.
-  const [mobileVisibleCount, setMobileVisibleCount] = useState(8);
-  useEffect(() => {
-    setMobileVisibleCount(8);
-  }, [activeKey, search, familyFilter, genderFilter, approvalFilter]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
@@ -2428,274 +2433,98 @@ export const OrganizationFormsModule: React.FC = () => {
           </div>
         )}
 
-        {/* Mobile Card / Stack View (all forms including Form 4 / ቅጽ 4) */}
+        {/* Shared Horizontally-Scrollable Member Table (all viewports, all forms including Form 4 / ቅጽ 4) */}
         {tableRows.length === 0 ? (
-          <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
+          <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-ink-muted-light dark:text-ink-muted-dark">
             {totalCount > 0
               ? translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ መረጃ የለም።")
               : translateUi("እስካሁን የተመዘገበ መረጃ የለም። አዲስ ረድፍ ለመጨመር «አዲስ መዝግብ»፣ «ፈጣን መሙያ» ወይም «ከኤክሴል አስገባ» የሚለውን ይጫኑ።")}
           </div>
         ) : (
-          <div className="space-y-3 md:hidden">
-            <label className="flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/60 px-3 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allVisibleSelected}
-                onChange={toggleSelectAllVisible}
-                aria-label={translateUi("ሁሉንም የተጣሩ ረድፎች ምረጥ")}
-                className="h-4 w-4 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
-              />
-              <span>{translateUi("ሁሉንም የተጣሩ ረድፎች ምረጥ")} ({tableRows.length})</span>
-            </label>
-            {tableRows.slice(0, mobileVisibleCount).map((row, idx) => {
-              const isInlineEditing = inlineEditRowId === row.id;
-              const isChecked = selectedIdSet.has(row.id);
-              return (
-                <div
-                  key={row.id}
-                  className={`rounded-[var(--radius-control)] border p-3.5 space-y-3 ${
-                    isInlineEditing
-                      ? "border-brand-primary/40 bg-brand-primary-soft/20 dark:bg-brand-primary/10"
-                      : isChecked
-                        ? "border-brand-primary/30 bg-brand-primary-soft/10 dark:bg-brand-primary/5"
-                        : "border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                    <label className="flex min-h-[44px] items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleSelectRow(row.id)}
-                        aria-label={`ረድፍ ${idx + 1} ምረጥ`}
-                        className="h-4 w-4 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
-                      />
-                      <span className="font-mono-tabular text-xs font-bold text-ink-muted-light dark:text-ink-muted-dark">
-                        #{idx + 1}
-                      </span>
-                    </label>
-                    {row.rowStatus === 'APPROVED' ? (
-                      <span
-                        className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400"
-                        title={
-                          row.approvedBy
-                            ? `አጽዳቂ፦ ${row.approvedBy} (${row.approvedDate ?? ''})`
-                            : undefined
-                        }
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>{translateUi("የጸደቀ")}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                        <Clock className="h-3 w-3" />
-                        <span>{translateUi("በመጠባበቅ ላይ")}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  <dl className="grid grid-cols-1 gap-2">
-                    {activeMeta.headers.map((h, cIdx) => {
-                      const cell = row.cells[cIdx] ?? '';
-                      const highlight = row.cellHighlights?.[cIdx];
-                      return (
-                        <div
-                          key={`${row.id}_card_${cIdx}`}
-                          className={`rounded-lg px-2.5 py-2 ${
-                            highlight === 'pink'
-                              ? "bg-rose-200 text-red-700 dark:bg-rose-950/60 dark:text-rose-300"
-                              : highlight === 'red'
-                                ? "bg-slate-50 dark:bg-slate-900/50 font-semibold text-red-600 dark:text-red-400"
-                                : "bg-slate-50 dark:bg-slate-900/50 text-ink-light dark:text-ink-dark"
-                          }`}
-                        >
-                          <dt className="text-[11px] font-semibold text-ink-muted-light dark:text-ink-muted-dark break-words">
-                            {activeKey === 'form4' ? translateUi(h) : h}
-                          </dt>
-                          <dd className="mt-0.5 text-xs break-words">
-                            {isInlineEditing
-                              ? renderInlineEditorCell(cIdx, inlineCells[cIdx] ?? '')
-                              : activeKey === 'form4'
-                                ? formatForm4DisplayCell(cell, cIdx)
-                                : cell || '-'}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-
-                  {(canManageForms || isSupervisor) && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-slate-800 pt-2.5">
-                      {isInlineEditing ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={inlineSaving}
-                            onClick={() => { void handleSaveInlineEdit(row.id); }}
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-brand-primary px-3 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>{inlineSaving ? '...' : translateUi("አስቀምጥ")}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={cancelInlineEdit}
-                            className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                          >
-                            {translateUi("ይቅር")}
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          {isSupervisor && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void approveFormRow(
-                                  activeKey,
-                                  row.id,
-                                  row.rowStatus !== 'APPROVED'
-                                );
-                              }}
-                              className={`inline-flex min-h-[44px] items-center rounded-lg px-3 text-xs font-semibold cursor-pointer ${
-                                row.rowStatus === 'APPROVED'
-                                  ? "border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                                  : "bg-emerald-600 text-white hover:bg-emerald-700"
-                              }`}
-                            >
-                              {row.rowStatus === 'APPROVED' ? translateUi("አንሳ") : translateUi("✓ አጽድቅ")}
-                            </button>
-                          )}
-                          {canManageForms && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => startInlineEdit(row)}
-                                className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-brand-primary/20 cursor-pointer"
-                              >
-                                {translateUi("ቀጥታ")}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openEditRowModal(row.id)}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-brand-primary dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
-                                aria-label={translateUi("በመስኮት አስተካክል")}
-                                title={translateUi("በመስኮት አስተካክል")}
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openDuplicateRowModal(row.id)}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-slate-600 hover:bg-slate-100 hover:text-brand-primary dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
-                                aria-label={translateUi("ረድፉን ቅዳ")}
-                                title={translateUi("ቅዳና አዲስ መዝግብ")}
-                              >
-                                <Copy className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => { void deleteFormRow(activeKey, row.id); }}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-red-200 dark:border-red-900/60 px-3 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
-                                aria-label={translateUi("ረድፉን ሰርዝ")}
-                                title={translateUi("ሰርዝ")}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {mobileVisibleCount < tableRows.length && (
-              <div className="flex flex-col gap-2 pt-1 md:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileVisibleCount((n) => n + 8)}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-control)] border border-brand-primary/30 bg-brand-primary-soft/50 px-4 text-xs font-semibold text-brand-primary dark:bg-brand-primary/20 dark:text-brand-primary-light cursor-pointer"
-                >
-                  {translateUi("ተጨማሪ ረድፎች አሳይ")} ({tableRows.length - mobileVisibleCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileVisibleCount(tableRows.length)}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-ink-muted-light dark:text-ink-muted-dark cursor-pointer"
-                >
-                  {translateUi("ሁሉንም ረድፎች አሳይ")} ({tableRows.length})
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Full Interactive Table (md and up) */}
-        {tableRows.length === 0 ? null : (
-          <div className="hidden max-h-[68vh] overflow-x-auto overflow-y-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 md:block">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
+          <div className={memberTableScrollClass} style={memberTableScrollStyle}>
+            <table
+              className={memberTableClass}
+              style={{
+                minWidth:
+                  activeMeta.headers.length * 150 +
+                  (canManageForms || isSupervisor ? 420 : 160) +
+                  84,
+              }}
+            >
+              <thead className={memberTableHeadClass}>
                 <tr>
-                  <th className="sticky top-0 z-10 w-9 bg-surface-light px-3 py-2.5 text-center dark:bg-slate-900">
-                    <label className="tap-target inline-flex shrink-0 items-center justify-center cursor-pointer">
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-30 w-[84px] bg-surface-light dark:bg-slate-900 px-3 py-3 font-semibold whitespace-nowrap border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.14)]"
+                  >
+                    <label className="tap-target inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={allVisibleSelected}
                         onChange={toggleSelectAllVisible}
                         aria-label={translateUi("ሁሉንም የተጣሩ ረድፎች ምረጥ")}
-                        className="h-3.5 w-3.5 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
+                        className="h-4 w-4 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
                       />
+                      <span>{translateUi("ተ.ቁ")}</span>
                     </label>
                   </th>
                   {activeMeta.headers.map((h) => (
                     <th
                       key={h}
-                      className="sticky top-0 z-10 bg-surface-light px-3 py-2.5 font-semibold whitespace-nowrap dark:bg-slate-900"
+                      scope="col"
+                      className={`min-w-[150px] ${memberTableHeadCellClass}`}
                     >
                       {activeKey === 'form4' ? translateUi(h) : h}
                     </th>
                   ))}
-                  <th className="sticky top-0 z-10 bg-surface-light px-3 py-2.5 font-semibold whitespace-nowrap dark:bg-slate-900">
+                  <th
+                    scope="col"
+                    className={`min-w-[140px] ${memberTableHeadCellClass}`}
+                  >
                     {translateUi("የማጽደቅ ሁኔታ")}
                   </th>
                   {(canManageForms || isSupervisor) && (
-                    <th className="sticky top-0 z-10 bg-surface-light px-3 py-2.5 text-right font-semibold whitespace-nowrap dark:bg-slate-900">
+                    <th
+                      scope="col"
+                      className={`min-w-[300px] ${memberTableHeadCellClass} text-right`}
+                    >
                       {translateUi("እርምጃ")}
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className={memberTableBodyClass}>
                 {tableRows.map((row, idx) => {
                   const isInlineEditing = inlineEditRowId === row.id;
                   const isChecked = selectedIdSet.has(row.id);
-
+                  const rowBg = isInlineEditing
+                    ? "bg-brand-primary-soft/35 dark:bg-brand-primary/15"
+                    : isChecked
+                      ? "bg-brand-primary-soft/20 dark:bg-brand-primary/10"
+                      : memberRowBg(idx);
+                  const stickyBg = isInlineEditing
+                    ? "bg-brand-primary-soft/35 dark:bg-brand-primary/15"
+                    : isChecked
+                      ? "bg-brand-primary-soft/20 dark:bg-brand-primary/10"
+                      : memberStickyCellBg(idx);
                   return (
                     <tr
                       key={row.id}
-                      className={
-                        isInlineEditing
-                          ? "bg-brand-primary-soft/20 dark:bg-brand-primary/10"
-                          : isChecked
-                            ? "bg-brand-primary-soft/10 dark:bg-brand-primary/5"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                      }
+                      className={`group ${rowBg} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
                     >
-                      <td className="px-3 py-2.5 text-center">
-                        <label className="tap-target inline-flex shrink-0 items-center justify-center cursor-pointer">
+                      <td
+                        className={`sticky left-0 z-10 w-[84px] px-3 py-3 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.10)] ${stickyBg}`}
+                      >
+                        <label className="tap-target inline-flex items-center gap-1.5 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => toggleSelectRow(row.id)}
                             aria-label={`ረድፍ ${idx + 1} ምረጥ`}
-                            className="h-3.5 w-3.5 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
+                            className="h-4 w-4 rounded border-slate-300 text-brand-primary focus:ring-brand-primary cursor-pointer"
                           />
+                          <span>{idx + 1}</span>
                         </label>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-                        {idx + 1}
                       </td>
                       {row.cells.map((cell, cIdx) => (
                         <td
@@ -2705,12 +2534,12 @@ export const OrganizationFormsModule: React.FC = () => {
                               startInlineEdit(row);
                             }
                           }}
-                          className={`px-3 py-2.5 whitespace-nowrap ${
+                          className={`min-w-[150px] ${memberTableCellClass} ${
                             row.cellHighlights?.[cIdx] === 'pink'
                               ? 'bg-rose-200 text-red-700 dark:bg-rose-950/60 dark:text-rose-300'
                               : row.cellHighlights?.[cIdx] === 'red'
                                 ? 'font-semibold text-red-600 dark:text-red-400'
-                                : 'text-ink-light dark:text-ink-dark'
+                                : ''
                           }`}
                           title={
                             canManageForms && !isInlineEditing
@@ -2722,54 +2551,54 @@ export const OrganizationFormsModule: React.FC = () => {
                             ? renderInlineEditorCell(cIdx, inlineCells[cIdx] ?? '')
                             : activeKey === 'form4'
                               ? formatForm4DisplayCell(cell, cIdx)
-                              : cell}
+                              : cell || '-'}
                         </td>
                       ))}
-                      <td className="px-3 py-2.5 whitespace-nowrap">
+                      <td className={memberTableCellClass}>
                         {row.rowStatus === 'APPROVED' ? (
                           <span
-                            className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400"
+                            className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400"
                             title={
                               row.approvedBy
                                 ? `አጽዳቂ፦ ${row.approvedBy} (${row.approvedDate ?? ''})`
                                 : undefined
                             }
                           >
-                            <CheckCircle2 className="h-3 w-3" />
+                            <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>{translateUi("የጸደቀ")}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                            <Clock className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                            <Clock className="h-3.5 w-3.5" />
                             <span>{translateUi("በመጠባበቅ ላይ")}</span>
                           </span>
                         )}
                       </td>
                       {(canManageForms || isSupervisor) && (
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <td className={memberTableActionCellClass}>
                           {isInlineEditing ? (
-                            <div className="inline-flex items-center gap-1">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 disabled={inlineSaving}
                                 onClick={() => {
                                   void handleSaveInlineEdit(row.id);
                                 }}
-                                className="inline-flex items-center gap-1 rounded bg-brand-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-brand-primary px-3 text-xs font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                               >
-                                <Check className="h-3 w-3" />
+                                <Check className="h-4 w-4" />
                                 <span>{inlineSaving ? '...' : translateUi("አስቀምጥ")}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={cancelInlineEdit}
-                                className="rounded border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs text-ink-muted-light dark:text-ink-muted-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                               >
                                 {translateUi("ይቅር")}
                               </button>
                             </div>
                           ) : (
-                            <div className="inline-flex items-center gap-1">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               {isSupervisor && (
                                 <button
                                   type="button"
@@ -2780,7 +2609,7 @@ export const OrganizationFormsModule: React.FC = () => {
                                       row.rowStatus !== 'APPROVED'
                                     );
                                   }}
-                                  className={`rounded px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                                  className={`inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold cursor-pointer ${
                                     row.rowStatus === 'APPROVED'
                                       ? "border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                                       : "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -2791,7 +2620,9 @@ export const OrganizationFormsModule: React.FC = () => {
                                       : translateUi("ረድፉን አጽድቅ")
                                   }
                                 >
-                                  {row.rowStatus === 'APPROVED' ? translateUi("አንሳ") : translateUi("✓ አጽድቅ")}
+                                  {row.rowStatus === 'APPROVED'
+                                    ? translateUi("አንሳ")
+                                    : translateUi("✓ አጽድቅ")}
                                 </button>
                               )}
                               {canManageForms && (
@@ -2799,7 +2630,7 @@ export const OrganizationFormsModule: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => startInlineEdit(row)}
-                                    className="rounded px-1.5 py-1 text-[11px] font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-brand-primary/20 cursor-pointer"
+                                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-brand-primary/20 cursor-pointer"
                                     title={translateUi("በሰንጠረዡ ውስጥ ቀጥታ አስተካክል")}
                                   >
                                     {translateUi("ቀጥታ")}
@@ -2807,31 +2638,31 @@ export const OrganizationFormsModule: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => openEditRowModal(row.id)}
-                                    className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-brand-primary dark:hover:bg-slate-800 cursor-pointer"
+                                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-slate-600 hover:bg-slate-100 hover:text-brand-primary dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
                                     aria-label={translateUi("በመስኮት አስተካክል")}
                                     title={translateUi("በመስኮት አስተካክል")}
                                   >
-                                    <Edit3 className="h-3.5 w-3.5" />
+                                    <Edit3 className="h-4 w-4" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openDuplicateRowModal(row.id)}
-                                    className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-brand-primary dark:hover:bg-slate-800 cursor-pointer"
+                                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-slate-600 hover:bg-slate-100 hover:text-brand-primary dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
                                     aria-label={translateUi("ረድፉን ቅዳ")}
                                     title={translateUi("ቅዳና አዲስ መዝግብ")}
                                   >
-                                    <Copy className="h-3.5 w-3.5" />
+                                    <Copy className="h-4 w-4" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => {
                                       void deleteFormRow(activeKey, row.id);
                                     }}
-                                    className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
+                                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-red-200 dark:border-red-900/60 px-2.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
                                     aria-label={translateUi("ረድፉን ሰርዝ")}
                                     title={translateUi("ሰርዝ")}
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <Trash2 className="h-4 w-4" />
                                   </button>
                                 </>
                               )}

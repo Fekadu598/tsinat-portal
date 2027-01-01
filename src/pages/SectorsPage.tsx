@@ -26,6 +26,22 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
+  memberRowBg,
+  memberStickyCellBg,
+  memberTableActionCellClass,
+  memberTableBodyClass,
+  memberTableCellClass,
+  memberTableCellMutedClass,
+  memberTableClass,
+  memberTableDeleteButtonClass,
+  memberTableHeadCellClass,
+  memberTableHeadClass,
+  memberTableHeadNumClass,
+  memberTableNumCellClass,
+  memberTableScrollClass,
+  memberTableScrollStyle,
+} from '../components/common/memberTableStyles';
+import {
   HIBRET_FAMILIES_META,
   HIBRET_NEWS_COMMITTEES_META,
   HIBRET_SECTORS_META,
@@ -1548,71 +1564,172 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               </div>
               <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900">{translateUi("የተጠበቁ")} {minutes.filter((m:any)=>m.isSecured||m.status==='secured').length}/{minutes.length || 0}</span>
             </div>
-            <div className="space-y-2.5 md:hidden">
-              {minutes.length === 0 ? (
-                <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 px-4 py-6 text-center text-xs text-slate-400">
-                  {translateUi("ገና የተመዘገበ የቤተሰብ ውይይት የለም።")}
-                </div>
-              ) : (
-                minutes.map((m: any) => {
-                  const locked = m.isSecured || m.status === 'secured';
-                  return (
-                    <div
-                      key={m.id}
-                      className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40 p-3.5 space-y-2"
+            <div className={memberTableScrollClass} style={memberTableScrollStyle}>
+              <table className={memberTableClass} style={{ minWidth: 940 }}>
+                <thead className={memberTableHeadClass}>
+                  <tr>
+                    <th scope="col" className={memberTableHeadNumClass}>
+                      {translateUi("ተ.ቁ")}
+                    </th>
+                    <th
+                      scope="col"
+                      className={`min-w-[140px] ${memberTableHeadCellClass}`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-medium text-xs text-ink-light dark:text-ink-dark">
-                            {familyName(m.familyId)} <span className="font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">#{m.slot}</span>
-                          </p>
-                          <p className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">{m.meetingDate}</p>
-                        </div>
-                        <span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>
-                          {locked ? translateUi("የተጠበቀ") : translateUi("የተመዘገበ")}
-                        </span>
-                      </div>
-                      <div className="text-xs">
-                        <p className="font-medium text-ink-light dark:text-ink-dark break-words">{m.discussionTopic}</p>
-                        <p className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <a href={buildAuthorizedFileUrl(m.fileUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary-soft dark:hover:bg-slate-800">
-                          {translateUi("ክፈት")}
-                        </a>
-                        {canReview && !locked ? (
-                          <button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">
-                            {translateUi("ገምግም እና ቆልፍ")}
-                          </button>
-                        ) : locked ? (
-                          <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span>
-                        ) : null}
-                        {canDelete && <button type="button" onClick={() => void deleteMinute(m)} aria-label={translateUi("ሰርዝ")} className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-red-200 px-3 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"><Trash2 className="h-3.5 w-3.5" />{translateUi("ሰርዝ")}</button>}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">{translateUi("ቤተሰብ")}</th><th className="px-3 py-2">{translateUi("ውይይት")}</th><th className="px-3 py-2">{translateUi("ቀን")}</th><th className="px-3 py-2">{translateUi("ርዕስ")}</th><th className="px-3 py-2">{translateUi("ሁኔታ")}</th><th className="px-3 py-2">{translateUi("ፋይል")}</th><th className="px-3 py-2">{translateUi("እርምጃ")}</th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {minutes.length === 0 ? (<tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">{translateUi("ገና የተመዘገበ የቤተሰብ ውይይት የለም።")}</td></tr>) : minutes.map((m: any) => {
-                    const locked = m.isSecured || m.status === 'secured';
-                    return (<tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/30">
-                      <td className="px-3 py-2 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap">{familyName(m.familyId)}</td>
-                      <td className="px-3 py-2">#{m.slot}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{m.meetingDate}</td>
-                      <td className="px-3 py-2 min-w-[180px]"><div className="font-medium text-ink-light dark:text-ink-dark">{m.discussionTopic}</div><div className="text-[10px] text-slate-400">{translateUi("በ")} {m.uploadedByName}</div></td>
-                      <td className="px-3 py-2"><span className={"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold " + (locked ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>{locked ? translateUi("የተጠበቀ") : translateUi("የተመዘገበ")}</span></td>
-                      <td className="px-3 py-2"><a href={buildAuthorizedFileUrl(m.fileUrl)} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline">{translateUi("ክፈት")}</a></td>
-                      <td className="px-3 py-2"><div className="flex items-center gap-2">{canReview && !locked ? (<button type="button" onClick={async()=>{ try{ await reviewFamilyMeetingMinute(m.familyId as any, m.id); notifySuccess(translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")); } catch(e){ notifyError(e instanceof Error ? e.message : translateUi("ማጽደቅ አልተቻለም።")); } }} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer">{translateUi("ገምግም እና ቆልፍ")}</button>) : (locked ? <span className="text-[10px] text-emerald-700 dark:text-emerald-300">{translateUi("ተቆልፏል")}</span> : <span className="text-[10px] text-slate-400">-</span>)}{canDelete && <button type="button" onClick={() => void deleteMinute(m)} aria-label={translateUi("ሰርዝ")} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"><Trash2 className="h-3 w-3" />{translateUi("ሰርዝ")}</button>}</div></td>
-                    </tr>);
-                  })}
+                      {translateUi("ቤተሰብ")}
+                    </th>
+                    <th
+                      scope="col"
+                      className={`min-w-[76px] ${memberTableHeadCellClass}`}
+                    >
+                      {translateUi("ውይይት")}
+                    </th>
+                    <th
+                      scope="col"
+                      className={`min-w-[130px] ${memberTableHeadCellClass}`}
+                    >
+                      {translateUi("ቀን")}
+                    </th>
+                    <th
+                      scope="col"
+                      className={`min-w-[220px] ${memberTableHeadCellClass}`}
+                    >
+                      {translateUi("ርዕስ")}
+                    </th>
+                    <th
+                      scope="col"
+                      className={`min-w-[120px] ${memberTableHeadCellClass}`}
+                    >
+                      {translateUi("ሁኔታ")}
+                    </th>
+                    <th
+                      scope="col"
+                      className={`min-w-[90px] ${memberTableHeadCellClass}`}
+                    >
+                      {translateUi("ፋይል")}
+                    </th>
+                    {(canReview || canDelete) && (
+                      <th
+                        scope="col"
+                        className={`min-w-[210px] ${memberTableHeadCellClass} text-right`}
+                      >
+                        {translateUi("እርምጃ")}
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className={memberTableBodyClass}>
+                  {minutes.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={canReview || canDelete ? 8 : 7}
+                        className="px-4 py-8 text-center text-sm text-ink-muted-light dark:text-ink-muted-dark"
+                      >
+                        {translateUi("ገና የተመዘገበ የቤተሰብ ውይይት የለም።")}
+                      </td>
+                    </tr>
+                  ) : (
+                    minutes.map((m: any, idx: number) => {
+                      const locked = m.isSecured || m.status === 'secured';
+                      return (
+                        <tr
+                          key={m.id}
+                          className={`group ${memberRowBg(idx)} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
+                        >
+                          <td
+                            className={`${memberTableNumCellClass} ${memberStickyCellBg(idx)}`}
+                          >
+                            {idx + 1}
+                          </td>
+                          <td className={`min-w-[140px] px-4 py-3 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800`}>
+                            {familyName(m.familyId)}
+                          </td>
+                          <td className={memberTableCellMutedClass}>#{m.slot}</td>
+                          <td className={memberTableCellMutedClass}>{m.meetingDate}</td>
+                          <td className={`min-w-[220px] px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800`}>
+                            <div className="font-medium">{m.discussionTopic}</div>
+                            <div className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                              {translateUi("በ")} {m.uploadedByName}
+                            </div>
+                          </td>
+                          <td className={memberTableCellClass}>
+                            <span
+                              className={
+                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold " +
+                                (locked
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")
+                              }
+                            >
+                              {locked
+                                ? translateUi("የተጠበቀ")
+                                : translateUi("የተመዘገበ")}
+                            </span>
+                          </td>
+                          <td className={memberTableCellClass}>
+                            <a
+                              href={buildAuthorizedFileUrl(m.fileUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-brand-primary dark:text-brand-primary-light hover:underline"
+                            >
+                              {translateUi("ክፈት")}
+                            </a>
+                          </td>
+                          {(canReview || canDelete) && (
+                            <td className={memberTableActionCellClass}>
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {canReview && !locked ? (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await reviewFamilyMeetingMinute(
+                                          m.familyId as any,
+                                          m.id
+                                        );
+                                        notifySuccess(
+                                          translateUi("የውይይት መዝገቡ ተገምግሞ ተቆልፏል።")
+                                        );
+                                      } catch (e) {
+                                        notifyError(
+                                          e instanceof Error
+                                            ? e.message
+                                            : translateUi("ማጽደቅ አልተቻለም።")
+                                        );
+                                      }
+                                    }}
+                                    className="inline-flex min-h-[44px] items-center rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                                  >
+                                    {translateUi("ገምግም እና ቆልፍ")}
+                                  </button>
+                                ) : locked ? (
+                                  <span className="text-xs text-emerald-700 dark:text-emerald-300">
+                                    {translateUi("ተቆልፏል")}
+                                  </span>
+                                ) : null}
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void deleteMinute(m)}
+                                    className={memberTableDeleteButtonClass}
+                                    aria-label={translateUi("ሰርዝ")}
+                                    title={translateUi("ሰርዝ")}
+                                  >
+                                    <Trash2 className="h-4 w-4 shrink-0" />
+                                    <span>{translateUi("ሰርዝ")}</span>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
+
           </section>
         );
       })()}
@@ -1740,88 +1857,46 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
               )}
             </div>
 
-            {/* Member-by-Member Payment Table (desktop) / Cards (mobile) */}
-            <div className="space-y-2.5 md:hidden">
-              {filteredFinanceMembers.length === 0 ? (
-                <div className="rounded-[var(--radius-control)] border border-dashed border-slate-200 dark:border-slate-800 px-4 py-8 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  {translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ የክፍያ መረጃ የለም።")}
-                </div>
-              ) : (
-                <>
-                  {filteredFinanceMembers.map((m, idx) => {
-                    const famName =
-                      HIBRET_FAMILIES_META.find(
-                        (f) => f.id === Number(m.familyId)
-                      )?.nameAm ?? '-';
-                    return (
-                      <div
-                        key={m.id}
-                        className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40 p-3.5 space-y-2"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                              #{idx + 1}
-                            </span>
-                            <p className="font-semibold text-sm text-ink-light dark:text-ink-dark break-words">
-                              {m.nameAm}
-                            </p>
-                          </div>
-                          <span className="font-mono-tabular shrink-0 text-sm font-bold text-brand-primary dark:text-brand-primary-light">
-                            {formatBirr(Number(m.monthlyContributionBirr) || 0)}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                          <span>{translateUi("ቤተሰብ")}: {famName}</span>
-                          <span>{translateUi("ስልክ ቁጥር")}: {m.phone || '-'}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-brand-primary/20 bg-brand-primary-soft/50 dark:bg-brand-primary/10 px-3.5 py-3 text-xs font-bold">
-                    <span>
-                      {financeFamilyFilter === 'ALL'
-                        ? `ጠቅላላ ድምር (${filteredFinanceMembers.length} አባላት)`
-                        : `${withYePrefix(
-                            HIBRET_FAMILIES_META.find(
-                              (f) => f.id === financeFamilyFilter
-                            )?.nameAm ?? ''
-                          )} ድምር (${filteredFinanceMembers.length} አባላት)`}
-                    </span>
-                    <span className="font-mono-tabular text-brand-primary dark:text-brand-primary-light">
-                      {formatBirr(filteredFinanceSubtotal)}
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-            <div className="hidden max-h-[65vh] overflow-x-auto overflow-y-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 md:block">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
+            {/* Member-by-Member Payment Table — same horizontally-scrollable table on all viewports */}
+            <div className={memberTableScrollClass} style={memberTableScrollStyle}>
+              <table className={memberTableClass} style={{ minWidth: 760 }}>
+                <thead className={memberTableHeadClass}>
                   <tr>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                    <th scope="col" className={memberTableHeadNumClass}>
                       {translateUi("ተ.ቁ")}
                     </th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className={`min-w-[220px] ${memberTableHeadCellClass}`}
+                    >
                       {translateUi("ስም ዝርዝር")}
                     </th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className={`min-w-[150px] ${memberTableHeadCellClass}`}
+                    >
                       {translateUi("ቤተሰብ")}
                     </th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className={`min-w-[156px] ${memberTableHeadCellClass}`}
+                    >
                       {translateUi("ስልክ ቁጥር")}
                     </th>
-                    <th className="px-3 py-2.5 font-semibold text-right whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className={`min-w-[140px] ${memberTableHeadCellClass} text-right`}
+                    >
                       {translateUi("ክፍያ (ብር)")}
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className={memberTableBodyClass}>
                   {filteredFinanceMembers.length === 0 ? (
                     <tr>
                       <td
                         colSpan={5}
-                        className="px-4 py-8 text-center text-xs text-ink-muted-light dark:text-ink-muted-dark"
+                        className="px-4 py-8 text-center text-sm text-ink-muted-light dark:text-ink-muted-dark"
                       >
                         {translateUi("በገቡት ፍለጋ እና ማጣሪያ የተገኘ የክፍያ መረጃ የለም።")}
                       </td>
@@ -1836,21 +1911,19 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                       return (
                         <tr
                           key={m.id}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          className={`group ${memberRowBg(idx)} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
                         >
-                          <td className="px-3 py-2 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
+                          <td
+                            className={`${memberTableNumCellClass} ${memberStickyCellBg(idx)}`}
+                          >
                             {idx + 1}
                           </td>
-                          <td className="px-3 py-2 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap">
+                          <td className={`min-w-[220px] px-4 py-3 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800`}>
                             {m.nameAm}
                           </td>
-                          <td className="px-3 py-2 text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">
-                            {famName}
-                          </td>
-                          <td className="px-3 py-2 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">
-                            {m.phone || '-'}
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono-tabular font-semibold text-ink-light dark:text-ink-dark whitespace-nowrap">
+                          <td className={memberTableCellMutedClass}>{famName}</td>
+                          <td className={memberTableCellMutedClass}>{m.phone || '-'}</td>
+                          <td className={`${memberTableCellClass} text-right font-mono-tabular font-semibold`}>
                             {formatBirr(birr)}
                           </td>
                         </tr>
@@ -1861,7 +1934,10 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 {filteredFinanceMembers.length > 0 && (
                   <tfoot className="sticky bottom-0 z-10 bg-surface-light dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 font-bold">
                     <tr>
-                      <td colSpan={4} className="px-3 py-2.5 text-ink-light dark:text-ink-dark">
+                      <td
+                        colSpan={4}
+                        className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap"
+                      >
                         {financeFamilyFilter === 'ALL'
                           ? `ጠቅላላ ድምር (${filteredFinanceMembers.length} አባላት)`
                           : `${withYePrefix(
@@ -1870,7 +1946,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                               )?.nameAm ?? ''
                             )} ድምር (${filteredFinanceMembers.length} አባላት)`}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono-tabular text-brand-primary dark:text-brand-primary-light whitespace-nowrap">
+                      <td className="px-3 py-3 text-right font-mono-tabular text-brand-primary dark:text-brand-primary-light whitespace-nowrap">
                         {formatBirr(filteredFinanceSubtotal)}
                       </td>
                     </tr>
@@ -1948,27 +2024,32 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                         {translateUi("የኮሚቴ አባላት አልተመዘገቡም።")}
                       </p>
                     ) : (
-                      <div className="overflow-x-auto rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-                        <table className="w-full text-left text-[11px]">
-                          <thead className="border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
+                      <div className={memberTableScrollClass} style={memberTableScrollStyle}>
+                        <table className={memberTableClass} style={{ minWidth: 480 }}>
+                          <thead className={memberTableHeadClass}>
                             <tr>
-                              <th className="px-2.5 py-1.5 font-semibold">{translateUi("ሙሉ ስም")}</th>
-                              <th className="px-2.5 py-1.5 font-semibold">{translateUi("ኃላፊነት")}</th>
-                              <th className="px-2.5 py-1.5 font-semibold">{translateUi("ስልክ")}</th>
+                              <th scope="col" className={`min-w-[180px] ${memberTableHeadCellClass}`}>
+                                {translateUi("ሙሉ ስም")}
+                              </th>
+                              <th scope="col" className={`min-w-[150px] ${memberTableHeadCellClass}`}>
+                                {translateUi("ኃላፊነት")}
+                              </th>
+                              <th scope="col" className="min-w-[150px] px-3 py-3 font-semibold whitespace-nowrap">
+                                {translateUi("ስልክ")}
+                              </th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {com.members.map((cm) => (
-                              <tr key={cm.id}>
-                                <td className="px-2.5 py-1.5 font-medium text-ink-light dark:text-ink-dark">
+                          <tbody className={memberTableBodyClass}>
+                            {com.members.map((cm, cmIdx) => (
+                              <tr
+                                key={cm.id}
+                                className={`group ${memberRowBg(cmIdx)} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
+                              >
+                                <td className={`min-w-[180px] px-4 py-3 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800`}>
                                   {cm.fullNameAm}
                                 </td>
-                                <td className="px-2.5 py-1.5 text-ink-muted-light dark:text-ink-muted-dark">
-                                  {cm.roleAm}
-                                </td>
-                                <td className="px-2.5 py-1.5 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
-                                  {cm.phone}
-                                </td>
+                                <td className={memberTableCellMutedClass}>{cm.roleAm}</td>
+                                <td className={memberTableCellMutedClass}>{cm.phone}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -2718,71 +2799,105 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   </button>
                 </div>
 
-                <div className="space-y-2">
-                  {comMembersDraft.map((cm, idx) => (
-                    <div
-                      key={cm.id}
-                      className="grid grid-cols-1 gap-2 sm:grid-cols-12 rounded border border-slate-200 dark:border-slate-800 p-2 bg-surface-light dark:bg-surface-dark"
-                    >
-                      <input
-                        type="text"
-                        placeholder={translateUi("ሙሉ ስም")}
-                        value={cm.fullNameAm}
-                        onChange={(e) =>
-                          setComMembersDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? { ...item, fullNameAm: e.target.value }
-                                : item
-                            )
-                          )
-                        }
-                        className="sm:col-span-5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
-                      />
-                      <input
-                        type="text"
-                        placeholder={translateUi("ኃላፊነት")}
-                        value={cm.roleAm}
-                        onChange={(e) =>
-                          setComMembersDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? { ...item, roleAm: e.target.value }
-                                : item
-                            )
-                          )
-                        }
-                        className="sm:col-span-3 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-ink-light dark:text-ink-dark"
-                      />
-                      <input
-                        type="text"
-                        placeholder={translateUi("ስልክ")}
-                        value={cm.phone}
-                        onChange={(e) =>
-                          setComMembersDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? { ...item, phone: e.target.value }
-                                : item
-                            )
-                          )
-                        }
-                        className="sm:col-span-3 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-tabular text-ink-light dark:text-ink-dark"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setComMembersDraft((prev) =>
-                            prev.filter((_, i) => i !== idx)
-                          )
-                        }
-                        className="sm:col-span-1 flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded cursor-pointer"
-                        aria-label={translateUi("አስወግድ")}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                <div className={memberTableScrollClass} style={memberTableScrollStyle}>
+                  <table className={memberTableClass} style={{ minWidth: 620 }}>
+                    <thead className={memberTableHeadClass}>
+                      <tr>
+                        <th scope="col" className={memberTableHeadNumClass}>
+                          {translateUi("ተ.ቁ")}
+                        </th>
+                        <th scope="col" className={`min-w-[220px] ${memberTableHeadCellClass}`}>
+                          {translateUi("ሙሉ ስም")}
+                        </th>
+                        <th scope="col" className={`min-w-[150px] ${memberTableHeadCellClass}`}>
+                          {translateUi("ኃላፊነት")}
+                        </th>
+                        <th scope="col" className={`min-w-[150px] ${memberTableHeadCellClass}`}>
+                          {translateUi("ስልክ")}
+                        </th>
+                        <th scope="col" className="min-w-[64px] px-3 py-3 font-semibold text-right whitespace-nowrap">
+                          {translateUi("እርምጃ")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className={memberTableBodyClass}>
+                      {comMembersDraft.map((cm, idx) => (
+                        <tr
+                          key={cm.id}
+                          className={`group ${memberRowBg(idx)} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
+                        >
+                          <td className={`${memberTableNumCellClass} ${memberStickyCellBg(idx)}`}>
+                            {idx + 1}
+                          </td>
+                          <td className={`min-w-[220px] px-3 py-2 border-r border-slate-200/70 dark:border-slate-800`}>
+                            <input
+                              type="text"
+                              placeholder={translateUi("ሙሉ ስም")}
+                              value={cm.fullNameAm}
+                              onChange={(e) =>
+                                setComMembersDraft((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, fullNameAm: e.target.value }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full min-h-[44px] rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-sm text-ink-light dark:text-ink-dark"
+                            />
+                          </td>
+                          <td className={`min-w-[150px] px-3 py-2 border-r border-slate-200/70 dark:border-slate-800`}>
+                            <input
+                              type="text"
+                              placeholder={translateUi("ኃላፊነት")}
+                              value={cm.roleAm}
+                              onChange={(e) =>
+                                setComMembersDraft((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, roleAm: e.target.value }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full min-h-[44px] rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-sm text-ink-light dark:text-ink-dark"
+                            />
+                          </td>
+                          <td className={`min-w-[150px] px-3 py-2 border-r border-slate-200/70 dark:border-slate-800`}>
+                            <input
+                              type="text"
+                              placeholder={translateUi("ስልክ")}
+                              value={cm.phone}
+                              onChange={(e) =>
+                                setComMembersDraft((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, phone: e.target.value }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full min-h-[44px] rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-sm font-mono-tabular text-ink-light dark:text-ink-dark"
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setComMembersDraft((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                              aria-label={translateUi("አስወግድ")}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 

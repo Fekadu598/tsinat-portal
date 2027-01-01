@@ -23,6 +23,23 @@ import {
 } from 'lucide-react';
 import { FamilyMeetingMinutes } from '../components/families/FamilyMeetingMinutes';
 import { PDFViewer } from '../components/common/PDFViewer';
+import {
+  memberRowBg,
+  memberStickyCellBg,
+  memberTableActionCellClass,
+  memberTableBodyClass,
+  memberTableClass,
+  memberTableDeleteButtonClass,
+  memberTableEditButtonClass,
+  memberTableHeadCellClass,
+  memberTableHeadClass,
+  memberTableHeadNumClass,
+  memberTableNumCellClass,
+  memberTableCellClass,
+  memberTableCellMutedClass,
+  memberTableScrollClass,
+  memberTableScrollStyle,
+} from '../components/common/memberTableStyles';
 import { useApp } from '../context/AppContext';
 import { HIBRET_FAMILIES_META } from '../data/hibretUiMetadata';
 import type { FamilyId, FamilyMeetingMinute, HibretDocument, MemberProfile } from '../types';
@@ -769,71 +786,82 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           </p>
         ) : (
           <div
-            className="max-h-[65vh] overflow-x-auto overflow-y-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800"
-            style={{ WebkitOverflowScrolling: 'touch' }}
+            className={memberTableScrollClass}
+            style={memberTableScrollStyle}
           >
             <table
-              className="w-full text-left text-sm"
+              className={memberTableClass}
               style={{ minWidth: canManageFamily ? 1120 : 560 }}
             >
-              <thead className="sticky top-0 z-10 bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
+              <thead className={memberTableHeadClass}>
                 <tr>
-                  <th
-                    scope="col"
-                    className="sticky left-0 z-30 w-[52px] bg-surface-light dark:bg-slate-900 px-3 py-3 font-semibold whitespace-nowrap border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.14)]"
-                  >
+                  <th scope="col" className={memberTableHeadNumClass}>
                     {translateUi("ተ.ቁ")}
                   </th>
                   <th
                     scope="col"
-                    className="min-w-[240px] px-4 py-3 font-semibold whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800"
+                    className={`min-w-[240px] px-4 py-3 font-semibold whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800`}
                   >
                     {translateUi("ሙሉ ስም")}
                   </th>
-                  <th scope="col" className="min-w-[76px] px-3 py-3 font-semibold whitespace-nowrap">
+                  <th
+                    scope="col"
+                    className={`min-w-[76px] ${memberTableHeadCellClass}`}
+                  >
                     {translateUi("ፆታ")}
                   </th>
                   {canManageFamily && (
-                    <th scope="col" className="min-w-[120px] px-3 py-3 font-semibold whitespace-nowrap">
+                    <th
+                      scope="col"
+                      className={`min-w-[120px] ${memberTableHeadCellClass}`}
+                    >
                       {translateUi("ብሔር")}
                     </th>
                   )}
-                  <th scope="col" className="min-w-[190px] px-3 py-3 font-semibold whitespace-nowrap">
+                  <th
+                    scope="col"
+                    className={`min-w-[190px] ${memberTableHeadCellClass}`}
+                  >
                     {translateUi("ኃላፊነት")}
                   </th>
                   {canManageFamily && (
                     <>
-                      <th scope="col" className="min-w-[128px] px-3 py-3 font-semibold text-right whitespace-nowrap">
+                      <th
+                        scope="col"
+                        className={`min-w-[128px] ${memberTableHeadCellClass} text-right`}
+                      >
                         {translateUi("መዋጮ (ብር)")}
                       </th>
-                      <th scope="col" className="min-w-[156px] px-3 py-3 font-semibold whitespace-nowrap">
+                      <th
+                        scope="col"
+                        className={`min-w-[156px] ${memberTableHeadCellClass}`}
+                      >
                         {translateUi("ስልክ ቁጥር")}
                       </th>
-                      <th scope="col" className="min-w-[178px] px-3 py-3 font-semibold text-right whitespace-nowrap">
+                      <th
+                        scope="col"
+                        className={`min-w-[178px] ${memberTableHeadCellClass} text-right`}
+                      >
                         {translateUi("እርምጃ")}
                       </th>
                     </>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+              <tbody className={memberTableBodyClass}>
                 {familyMembers.map((m, idx) => {
                   const isOwnRow = Boolean(
                     ownMemberRecord && ownMemberRecord.id === m.id
                   );
-                  const rowBg = isOwnRow
-                    ? "bg-brand-primary-soft/35 dark:bg-brand-primary/15"
-                    : idx % 2 === 1
-                      ? "bg-slate-50/70 dark:bg-slate-800/30"
-                      : "bg-surface-card-light dark:bg-surface-card-dark";
-                  const stickyCellClass = `${rowBg} group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/60`;
+                  const rowBg = memberRowBg(idx, isOwnRow);
+                  const stickyCellClass = memberStickyCellBg(idx, isOwnRow);
                   return (
                     <tr
                       key={m.id}
                       className={`group ${rowBg} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
                     >
                       <td
-                        className={`sticky left-0 z-10 w-[52px] px-3 py-3 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.10)] ${stickyCellClass}`}
+                        className={`${memberTableNumCellClass} ${stickyCellClass}`}
                       >
                         {idx + 1}
                       </td>
@@ -847,31 +875,29 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                           )}
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap">
-                        {m.gender ?? '-'}
-                      </td>
+                      <td className={memberTableCellClass}>{m.gender ?? '-'}</td>
                       {canManageFamily && (
-                        <td className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap">
+                        <td className={memberTableCellClass}>
                           {m.ethnicityAm ?? '-'}
                         </td>
                       )}
-                      <td className="px-3 py-3 text-ink-light dark:text-ink-dark whitespace-nowrap">
+                      <td className={memberTableCellClass}>
                         {m.orgResponsibilityAm ?? 'አባል'}
                       </td>
                       {canManageFamily && (
                         <>
-                          <td className="px-3 py-3 text-right font-mono-tabular text-ink-light dark:text-ink-dark whitespace-nowrap">
+                          <td
+                            className={`${memberTableCellClass} text-right font-mono-tabular`}
+                          >
                             {formatBirrAmount(m.monthlyContributionBirr)}
                           </td>
-                          <td className="px-3 py-3 font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">
-                            {m.phone}
-                          </td>
-                          <td className="px-3 py-3 text-right whitespace-nowrap">
+                          <td className={memberTableCellMutedClass}>{m.phone}</td>
+                          <td className={memberTableActionCellClass}>
                             <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => openEditModal(m)}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-surface-light dark:bg-slate-900/70 px-2.5 text-xs font-semibold text-brand-primary dark:text-brand-primary-light hover:bg-brand-primary-soft dark:hover:bg-slate-800 cursor-pointer"
+                                className={memberTableEditButtonClass}
                                 aria-label={translateUi("አስተካክል")}
                                 title={translateUi("አስተካክል")}
                               >
@@ -883,7 +909,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                                 onClick={() => {
                                   void deleteFamilyMember(m.id);
                                 }}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-surface-light dark:bg-slate-900/70 px-2.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                                className={memberTableDeleteButtonClass}
                                 aria-label={translateUi("ሰርዝ")}
                                 title={translateUi("ሰርዝ")}
                               >

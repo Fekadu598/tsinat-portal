@@ -26,6 +26,22 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import {
+  memberRowBg,
+  memberStickyCellBg,
+  memberTableActionCellClass,
+  memberTableBodyClass,
+  memberTableClass,
+  memberTableDeleteButtonClass,
+  memberTableEditButtonClass,
+  memberTableHeadCellClass,
+  memberTableHeadClass,
+  memberTableHeadNumClass,
+  memberTableNumCellClass,
+  memberTableCellClass,
+  memberTableScrollClass,
+  memberTableScrollStyle,
+} from '../components/common/memberTableStyles';
 import { usePersistentImageUrl } from '../hooks/usePersistentImageUrl';
 import {
   getHibretRoleLabelAm,
@@ -1390,112 +1406,67 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                   </select>
                 </div>
 
-                <div className="space-y-2.5 sm:hidden">
-                  {filteredManagedAccounts.map((acc) => (
-                    <div
-                      key={acc.id}
-                      className="rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-slate-900/40 p-3.5 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-ink-light dark:text-ink-dark break-words">
-                            {acc.fullNameAm}
-                          </p>
-                          {acc.phone && acc.phone !== '-' && (
-                            <p className="font-mono-tabular text-[11px] text-ink-muted-light dark:text-ink-muted-dark">
-                              {acc.phone}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className={`font-semibold text-xs ${
-                            acc.hasPassword
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-amber-700 dark:text-amber-400"
-                          }`}
-                        >
-                          {acc.hasPassword
-                            ? translateUi("✓ ተዘጋጅቷል")
-                            : translateUi("ያልተዘጋጀ")}
-                        </span>
-                      </div>
-                      <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                        {getHibretRoleLabelAm(
-                          acc.role,
-                          acc.sectorId,
-                          acc.committeeId,
-                          acc.familyId
-                        )}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditManaged(acc)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <Edit3 className="h-3 w-3 text-brand-primary" />
-                          <span>{translateUi("አስተካክል / የይለፍ ቃል ስጥ")}</span>
-                        </button>
-                        {acc.id !== currentAccount.id &&
-                          acc.id !== 'acc-chair' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void deleteManagedAccount(acc.id).then(
-                                  (r) => {
-                                    if (!r.ok && r.error) {
-                                      setAccMgmtErr(r.error);
-                                    }
-                                  }
-                                )
-                              }
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 px-3 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                              aria-label={translateUi("መለያውን ሰርዝ")}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="hidden overflow-x-auto rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-800 sm:block">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-light dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-ink-muted-light dark:text-ink-muted-dark">
+                <div className={memberTableScrollClass} style={memberTableScrollStyle}>
+                  <table className={memberTableClass} style={{ minWidth: 920 }}>
+                    <thead className={memberTableHeadClass}>
                       <tr>
-                        <th className="px-3 py-2.5 font-semibold">{translateUi("ሙሉ ስም")}</th>
-                        <th className="px-3 py-2.5 font-semibold">{translateUi("የተመደበ ሚና")}</th>
-                        <th className="px-3 py-2.5 font-semibold">{translateUi("የይለፍ ቃል")}</th>
-                        <th className="px-3 py-2.5 font-semibold text-right">
+                        <th scope="col" className={memberTableHeadNumClass}>
+                          {translateUi("ተ.ቁ")}
+                        </th>
+                        <th
+                          scope="col"
+                          className={`min-w-[220px] ${memberTableHeadCellClass}`}
+                        >
+                          {translateUi("ሙሉ ስም")}
+                        </th>
+                        <th
+                          scope="col"
+                          className={`min-w-[240px] ${memberTableHeadCellClass}`}
+                        >
+                          {translateUi("የተመደበ ሚና")}
+                        </th>
+                        <th
+                          scope="col"
+                          className={`min-w-[130px] ${memberTableHeadCellClass}`}
+                        >
+                          {translateUi("የይለፍ ቃል")}
+                        </th>
+                        <th
+                          scope="col"
+                          className={`min-w-[200px] ${memberTableHeadCellClass} text-right`}
+                        >
                           {translateUi("እርምጃ")}
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {filteredManagedAccounts.map((acc) => (
+                    <tbody className={memberTableBodyClass}>
+                      {filteredManagedAccounts.map((acc, idx) => (
                         <tr
                           key={acc.id}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          className={`group ${memberRowBg(idx)} hover:bg-slate-100/80 dark:hover:bg-slate-800/60`}
                         >
-                          <td className="px-3 py-2.5 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap">
+                          <td
+                            className={`${memberTableNumCellClass} ${memberStickyCellBg(idx)}`}
+                          >
+                            {idx + 1}
+                          </td>
+                          <td className={`min-w-[220px] px-4 py-3 font-medium text-ink-light dark:text-ink-dark whitespace-nowrap border-r border-slate-200/70 dark:border-slate-800`}>
                             <div>{acc.fullNameAm}</div>
                             {acc.phone && acc.phone !== '-' && (
-                              <div className="text-[11px] font-mono-tabular text-ink-muted-light dark:text-ink-muted-dark">
+                              <div className="font-mono-tabular text-xs text-ink-muted-light dark:text-ink-muted-dark">
                                 {acc.phone}
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-ink-light dark:text-ink-dark">
-                            <div>
-                              {getHibretRoleLabelAm(
-                                acc.role,
-                                acc.sectorId,
-                                acc.committeeId,
-                                acc.familyId
-                              )}
-                            </div>
+                          <td className={memberTableCellClass}>
+                            {getHibretRoleLabelAm(
+                              acc.role,
+                              acc.sectorId,
+                              acc.committeeId,
+                              acc.familyId
+                            )}
                           </td>
-                          <td className="px-3 py-2.5 whitespace-nowrap">
+                          <td className={memberTableCellClass}>
                             {acc.hasPassword ? (
                               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                                 {translateUi("✓ ተዘጋጅቷል")}
@@ -1506,34 +1477,37 @@ export const AccountProfile: React.FC<AccountProfileProps> = ({
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => openEditManaged(acc)}
-                              className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-semibold text-ink-light dark:text-ink-dark hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            >
-                              <Edit3 className="h-3 w-3 text-brand-primary" />
-                              <span>{translateUi("አስተካክል / የይለፍ ቃል ስጥ")}</span>
-                            </button>
-                            {acc.id !== currentAccount.id &&
-                              acc.id !== 'acc-chair' && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void deleteManagedAccount(acc.id).then(
-                                      (r) => {
-                                        if (!r.ok && r.error) {
-                                          setAccMgmtErr(r.error);
+                          <td className={memberTableActionCellClass}>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditManaged(acc)}
+                                className={`${memberTableEditButtonClass} px-2.5`}
+                              >
+                                <Edit3 className="h-4 w-4 shrink-0" />
+                                <span>{translateUi("አስተካክል / የይለፍ ቃል ስጥ")}</span>
+                              </button>
+                              {acc.id !== currentAccount.id &&
+                                acc.id !== 'acc-chair' && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void deleteManagedAccount(acc.id).then(
+                                        (r) => {
+                                          if (!r.ok && r.error) {
+                                            setAccMgmtErr(r.error);
+                                          }
                                         }
-                                      }
-                                    )
-                                  }
-                                  className="ml-1.5 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 cursor-pointer"
-                                  aria-label={translateUi("መለያውን ሰርዝ")}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              )}
+                                      )
+                                    }
+                                    className={memberTableDeleteButtonClass}
+                                    aria-label={translateUi("መለያውን ሰርዝ")}
+                                    title={translateUi("መለያውን ሰርዝ")}
+                                  >
+                                    <Trash2 className="h-4 w-4 shrink-0" />
+                                  </button>
+                                )}
+                            </div>
                           </td>
                         </tr>
                       ))}
