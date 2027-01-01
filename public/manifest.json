@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል",
-  "short_name": "ጽናት ሕብረት",
-  "description": "በአዲስ አበባ አቃቂ ቃሊቲ ክፍለ ከተማ ወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽሕፈት ቤት የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል።",
+  "name": "የወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ መተግበሪያ የአባላት ማስተዳደሪያ ሲስተም",
+  "short_name": "ብልጽግና ፓርቲ",
+  "description": "የአዲስ አበባ ከተማ አስተዳደር፣ የቦሌ ክፍለ ከተማ የወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽ/ቤት ለአመራርና ለምዕመናን አገልግሎት የተዘጋጀ የብልጽግና ፓርቲ ቅርንጫፍ መተግበሪያ የአባላት ማስተዳደሪያ ሲስተም።",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,19 +11,19 @@
   "lang": "am",
   "icons": [
     {
-      "src": "/prosperity-192-v2.png",
+      "src": "/pwa-192x192.png?v=3",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/prosperity-512-v2.png",
+      "src": "/pwa-512x512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/prosperity-maskable-512-v2.png",
+      "src": "/pwa-maskable-512x512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -12,49 +12,21 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        // Use a single manifest source of truth from /public to avoid conflicting
+        // generated manifest settings and stale icon references.
+        manifest: false,
         includeAssets: [
           'logo.webp',
           'logo-prosperity.png',
-          'favicon-v2.ico',
-          'favicon-32x32-v2.png',
-          'apple-touch-icon-v2.png',
-          'prosperity-192-v2.png',
-          'prosperity-512-v2.png',
-          'prosperity-maskable-512-v2.png',
+          'favicon.ico',
+          'favicon-16x16.png',
+          'favicon-32x32.png',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'manifest.json',
         ],
-        manifest: {
-          id: '/',
-          name: 'የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል',
-          short_name: 'ጽናት ሕብረት',
-          description:
-            'በአዲስ አበባ አቃቂ ቃሊቲ ክፍለ ከተማ ወረዳ 12 ብልጽግና ፓርቲ ቅርንጫፍ ጽሕፈት ቤት የጽናት ሕብረት ዲጂታል የመረጃ እና የሰነድ ማዕከል።',
-          theme_color: '#2b5ea8',
-          background_color: '#F8FAFC',
-          display: 'standalone',
-          start_url: '/',
-          scope: '/',
-          lang: 'am',
-          icons: [
-            {
-              src: '/prosperity-192-v2.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/prosperity-512-v2.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/prosperity-maskable-512-v2.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
         workbox: {
           cleanupOutdatedCaches: true,
           skipWaiting: true,
