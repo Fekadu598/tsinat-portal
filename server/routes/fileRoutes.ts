@@ -3,7 +3,7 @@ import { Router } from 'express';
 import type { AuthenticatedRequest } from '../middleware.ts';
 import { attachOptionalAuth, requireAuth } from '../middleware.ts';
 import { isSupervisorRole } from '../security.ts';
-import { ensureStoreReady, getPortalFileBuffer, mutateDatabase, savePortalFile } from '../store.ts';
+import { deletePortalFile, ensureStoreReady, getPortalFileBuffer, mutateDatabase, savePortalFile } from '../store.ts';
 import type { UploadedFileMeta } from '../types.ts';
 
 function sectorToCommittee(sectorId?: string): string | undefined {
@@ -201,9 +201,14 @@ fileRoutes.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     };
 
     await savePortalFile(meta, buffer);
-    await mutateDatabase((db) => {
-      db.files.push(meta);
-    });
+    try {
+      await mutateDatabase((db) => {
+        db.files.push(meta);
+      });
+    } catch (dbErr) {
+      await deletePortalFile(fileId, storedName).catch(() => undefined);
+      throw dbErr;
+    }
 
     res.status(201).json({
       id: fileId,
@@ -352,3 +357,4 @@ fileRoutes.get('/:id', attachOptionalAuth, async (req: AuthenticatedRequest, res
     res.status(500).json({ error: 'Failed to fetch file.' });
   }
 });
+

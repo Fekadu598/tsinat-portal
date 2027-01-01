@@ -187,7 +187,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <img
-                src="/pwa-512x512.png?v=20270101_2"
+                src="/pwa-512x512.png?v=20270101_3"
                 alt={t(LOGIN_TEXT.brand)}
                 className="h-10 w-10 rounded-full object-cover bg-white border border-slate-200 dark:border-slate-700 shrink-0"
                 loading="eager"

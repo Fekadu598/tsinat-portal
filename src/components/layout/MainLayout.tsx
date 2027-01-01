@@ -207,7 +207,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             className="flex w-full items-center gap-3 text-left cursor-pointer group"
           >
             <img
-              src="/pwa-512x512.png?v=20270101_2"
+              src="/pwa-512x512.png?v=20270101_3"
               alt={translateUi("የጽናት ሕብረት")}
               className="h-11 w-11 shrink-0 rounded-full object-cover bg-white border border-slate-200 dark:border-slate-700"
               loading="eager"

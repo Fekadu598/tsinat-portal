@@ -349,17 +349,12 @@ export async function savePortalFile(meta: { id: string; originalName: string; s
   }
   await ensurePgSchema();
   const contentBase64 = buffer.toString('base64');
+  // Never overwrite an existing blob: an existing id means the file is already
+  // persisted in this storage resource, so keep the original bytes intact.
   await withPgRetry(() => sql`
     INSERT INTO portal_files (id, original_name, stored_name, mime_type, size_bytes, uploaded_by_id, uploaded_at, content_base64)
     VALUES (${meta.id}, ${meta.originalName}, ${meta.storedName}, ${meta.mimeType}, ${meta.sizeBytes}, ${meta.uploadedById}, ${meta.uploadedAt}, ${contentBase64})
-    ON CONFLICT (id) DO UPDATE SET
-      original_name = EXCLUDED.original_name,
-      stored_name = EXCLUDED.stored_name,
-      mime_type = EXCLUDED.mime_type,
-      size_bytes = EXCLUDED.size_bytes,
-      uploaded_by_id = EXCLUDED.uploaded_by_id,
-      uploaded_at = EXCLUDED.uploaded_at,
-      content_base64 = EXCLUDED.content_base64
+    ON CONFLICT (id) DO NOTHING
   `);
 }
 

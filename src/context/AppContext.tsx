@@ -3,6 +3,7 @@
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import { apiFetch, clearApiReadCache, getAuthToken, readStoredAuthAccount, setAuthToken, setStoredAuthAccount } from '../services/apiClient';
@@ -389,6 +390,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     Partial<Record<OfficialFormKey, FormApprovalStatus>>
   >({});
   const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
+  const workspaceTicketRef = useRef(0);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -428,8 +430,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const refreshWorkspace = useCallback(async (options?: { fresh?: boolean }) => {
     const fresh = options?.fresh ?? false;
     if (fresh) clearApiReadCache();
+    // Each refresh gets a monotonic ticket; only the most recent request may
+    // commit state. This guarantees a slow older GET can never overwrite the
+    // fresh workspace returned immediately after a POST/PATCH/DELETE.
+    const ticket = ++workspaceTicketRef.current;
     try {
       const ws = await apiFetch<WorkspacePayload>('/api/workspace', { fresh });
+      if (ticket !== workspaceTicketRef.current) return;
       setCurrentAccount(ws.account);
       setStoredAuthAccount(ws.account);
       setHasDocsVaultPassword(Boolean(ws.hasDocsVaultPassword));
@@ -651,7 +658,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setCurrentAccount(res.account);
     setStoredAuthAccount(res.account);
     clearApiReadCache();
-    await refreshPublicAndDirectory({ fresh: true });
+    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const changePin: AppContextValue['changePin'] = async (
@@ -985,7 +992,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       body: JSON.stringify(input),
     });
     clearApiReadCache();
-    await refreshWorkspace({ fresh: true });
+    await Promise.all([
+      refreshWorkspace({ fresh: true }),
+      refreshPublicAndDirectory({ fresh: true }),
+    ]);
   };
 
   const updateFamilyMember: AppContextValue['updateFamilyMember'] = async (

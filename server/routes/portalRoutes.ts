@@ -772,7 +772,7 @@ portalRoutes.post('/news', requireAuth, async (req: AuthenticatedRequest, res) =
     return;
   }
   await mutateDatabase((db) => {
-    db.newsPosts.unshift(post);
+    db.newsPosts.unshift(post as any);
   });
   res.status(201).json({ post });
 });
@@ -1156,7 +1156,7 @@ portalRoutes.post(
       status: 'በመጠባበቅ ላይ' as const,
     };
     await mutateDatabase((db) => {
-      db.sectorTasks.unshift(task);
+      db.sectorTasks.unshift(task as any);
     });
     res.status(201).json({ task });
   }
@@ -1225,7 +1225,7 @@ portalRoutes.post(
       createdAt: getTodayIso(),
     };
     await mutateDatabase((db) => {
-      db.committeeNotes.unshift(note);
+      db.committeeNotes.unshift(note as any);
     });
     res.status(201).json({ note });
   }

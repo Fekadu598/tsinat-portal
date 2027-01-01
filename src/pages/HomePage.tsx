@@ -342,7 +342,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           <div className="lg:col-span-4 relative min-h-[200px] bg-gradient-to-br from-brand-primary-soft via-white to-brand-accent-soft dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-6 text-center">
             <img
-              src="/pwa-512x512.png?v=20270101_2"
+              src="/pwa-512x512.png?v=20270101_3"
               alt={translateUi("ጽናት ሕብረት አርማ")}
               className="h-20 w-20 rounded-full object-cover bg-white p-1 border-2 border-brand-primary/25 shadow-sm"
               loading="eager"

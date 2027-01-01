@@ -30,7 +30,7 @@ const PageLoadingFallback: React.FC = () => {
   return (
     <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-[var(--radius-card)] border border-slate-200 dark:border-slate-800 bg-surface-card-light dark:bg-surface-card-dark p-10 text-center">
       <img
-        src="/pwa-512x512.png?v=20270101_2"
+        src="/pwa-512x512.png?v=20270101_3"
         alt=""
         aria-hidden="true"
         className="h-16 w-16 rounded-full object-cover bg-white p-1 border border-slate-200 dark:border-slate-700 shadow-sm"

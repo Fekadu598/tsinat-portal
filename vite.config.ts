@@ -50,7 +50,7 @@ export default defineConfig(() => {
               urlPattern: /\/assets\/[A-Za-z0-9._-]+\.js$/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'tsinat-lazy-chunks-v20270101_2',
+                cacheName: 'tsinat-lazy-chunks-v20270101_3',
                 expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
@@ -59,7 +59,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'google-fonts-cache-v20270101_2',
+                cacheName: 'google-fonts-cache-v20270101_3',
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -73,7 +73,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'gstatic-fonts-cache-v20270101_2',
+                cacheName: 'gstatic-fonts-cache-v20270101_3',
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
