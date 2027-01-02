@@ -1,16 +1,35 @@
 ﻿import fs from 'fs';
 import path from 'path';
 import { ensureLoginTargetAccounts, LOGIN_TARGETS } from './authTargets.ts';
-import { DATA_DIR, DB_FILE_PATH, hasFamilyDiscussions, UPLOADS_DIR } from './config.ts';
+import { DATA_DIR, DB_FILE_PATH, UPLOADS_DIR } from './config.ts';
 import { ensurePgSchema, hasPostgresConnection, sql, withPgRetry } from './pg.ts';
-import { hashPasscodeCached, hashPassword } from './security.ts';
+import { hashPasscodeCached } from './security.ts';
 import { buildForm4Rows, buildInitialDatabase } from './seed.ts';
-import type { PortalDatabase } from './types.ts';
+import type { PortalDatabase, UploadedFileMeta } from './types.ts';
 import { applyWorkbookImport } from './workbookImport.ts';
 
 let cachedDb: PortalDatabase | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let initPromise: Promise<PortalDatabase> | null = null;
+
+// Short-lived metadata-aware cache for Postgres reads. Within the same request
+// (and bursts of requests on a warm serverless instance) ensureStoreReady() is a
+// zero-round-trip memory read. After the TTL we only fetch the cheap updated_at
+// marker and re-read the full JSONB document solely when another writer changed it.
+const PG_STATE_CACHE_TTL_MS = 2500;
+let pgStateCheckedAt = 0;
+let pgKnownUpdatedAtMs = 0;
+let pgKnownColumnSize = -1;
+let pgLoadPromise: Promise<PortalDatabase> | null = null;
+let pgCheckPromise: Promise<PortalDatabase> | null = null;
+let pgStateRevision = 0;
+
+function toEpochMs(value: unknown): number {
+  if (!value) return 0;
+  if (value instanceof Date) return value.getTime();
+  const parsed = new Date(String(value)).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
 export function isPostgresStore(): boolean {
   return hasPostgresConnection();
@@ -38,81 +57,38 @@ function applyEnvOverrides(db: PortalDatabase): PortalDatabase {
   return db;
 }
 
-interface RemovedMinuteFile {
-  id: string;
-  storedName: string;
-}
-
 function normalizeDb(db: PortalDatabase): {
   db: PortalDatabase;
   changed: boolean;
-  removedFiles: RemovedMinuteFile[];
 } {
   let changed = false;
-  const removedFiles: RemovedMinuteFile[] = [];
   if (!db.callAnnouncements) { db.callAnnouncements = []; changed = true; }
   if (!db.committeeNotes) { db.committeeNotes = []; changed = true; }
   if (!db.committees) { db.committees = []; changed = true; }
-  if (!db.files) { db.files = []; changed = true; }
-  if (!db.forms.form8) { db.forms.form8 = []; changed = true; }
-  if (!db.familyMeetingMinutes) { db.familyMeetingMinutes = []; changed = true; }
-  // Keep only valid discussion records (slots 1-12 for families with a discussion
-  // section), deduplicating by (familyId, slot) and cleaning up orphaned file blobs
-  // so no ghost or stale entries survive a reload.
-  if (db.familyMeetingMinutes.length > 0) {
-    const removedIds = new Set<string>();
-    const collectFileId = (m: PortalDatabase['familyMeetingMinutes'][number]) => {
-      const fileUrl = String(m.fileUrl || '');
-      if (fileUrl.startsWith('/api/files/')) removedIds.add(fileUrl.split('/').pop() || '');
-    };
-    const score = (m: PortalDatabase['familyMeetingMinutes'][number]) =>
-      Number(Boolean(m.fileUrl)) * 2 +
-      Number(Boolean(m.discussionTopic)) +
-      Number(Boolean(m.isSecured));
-    const bestBySlot = new Map<string, PortalDatabase['familyMeetingMinutes'][number]>();
-    for (const m of db.familyMeetingMinutes) {
-      const familyId = Number(m.familyId);
-      const slot = Number(m.slot);
-      if (
-        !hasFamilyDiscussions(familyId) ||
-        !Number.isInteger(slot) ||
-        slot < 1 ||
-        slot > 12
-      ) {
-        collectFileId(m);
-        continue;
-      }
-      const key = `${familyId}:${slot}`;
-      const prev = bestBySlot.get(key);
-      if (!prev || score(m) > score(prev)) {
-        if (prev) collectFileId(prev);
-        bestBySlot.set(key, m);
-      } else {
-        collectFileId(m);
-      }
+  if (!Array.isArray(db.files)) { db.files = []; changed = true; }
+  if (!db.forms?.form8) {
+    if (!db.forms) {
+      db.forms = { form1: [], form2: [], form3: [], form4: [], form5: [], form6: [], form7: [], form8: [] } as any;
     }
-    const keptMinutes = Array.from(bestBySlot.values()).sort((a, b) => {
-      const familyDiff = Number(a.familyId) - Number(b.familyId);
-      return familyDiff !== 0 ? familyDiff : Number(a.slot) - Number(b.slot);
-    });
-    if (
-      keptMinutes.length !== db.familyMeetingMinutes.length ||
-      keptMinutes.some((m, i) => m !== db.familyMeetingMinutes[i])
-    ) {
-      db.familyMeetingMinutes = keptMinutes;
-      changed = true;
-    }
-    if (removedIds.size > 0) {
-      const beforeFiles = db.files.length;
-      for (const file of db.files) {
-        if (removedIds.has(file.id)) {
-          removedFiles.push({ id: file.id, storedName: file.storedName });
-        }
-      }
-      db.files = db.files.filter((f) => !removedIds.has(f.id));
-      if (db.files.length !== beforeFiles) changed = true;
-    }
+    db.forms.form8 = [];
+    changed = true;
   }
+  if (!Array.isArray(db.familyMeetingMinutes)) {
+    db.familyMeetingMinutes = [];
+    changed = true;
+  }
+  // Non-destructive by design: normalization NEVER drops minute records, never
+  // prunes db.files metadata and never deletes portal_files / disk blobs. Existing
+  // uploaded files and minutes are preserved across reloads and POST updates.
+  const seenMinuteIds = new Set<string>();
+  db.familyMeetingMinutes = db.familyMeetingMinutes.filter((m) => {
+    if (!m || typeof m !== 'object') return true;
+    const id = String(m.id || '');
+    if (!id) return true;
+    if (seenMinuteIds.has(id)) return false;
+    seenMinuteIds.add(id);
+    return true;
+  });
   if (!Array.isArray(db.familyActivities)) { db.familyActivities = []; changed = true; }
   if (!Array.isArray(db.members)) { db.members = []; changed = true; }
   if (!Array.isArray(db.experienceMedia)) { db.experienceMedia = []; changed = true; }
@@ -196,28 +172,24 @@ function normalizeDb(db: PortalDatabase): {
 
   const loginChanged = ensureLoginTargetAccounts(db as any);
   if (loginChanged) changed = true;
-  return { db, changed, removedFiles };
-}
-
-async function cleanupRemovedMinuteFiles(files: RemovedMinuteFile[]): Promise<void> {
-  for (const file of files) {
-    try {
-      await deletePortalFile(file.id, file.storedName);
-    } catch (err) {
-      console.warn('[store] removed-minute file cleanup failed', file.id, err);
-    }
-  }
+  return { db, changed };
 }
 
 async function persistDb(db: PortalDatabase): Promise<void> {
   if (isPostgresStore()) {
     await ensurePgSchema();
     const payload = JSON.stringify(db);
-    await withPgRetry(() => sql`
+    const result = await withPgRetry(() => sql`
       INSERT INTO portal_state (id, data, updated_at)
       VALUES (1, ${payload}::jsonb, NOW())
       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+      RETURNING updated_at, pg_column_size(data) AS col_size
     `);
+    const row = (result.rows?.[0] ?? {}) as { updated_at?: unknown; col_size?: number | string };
+    pgStateRevision++;
+    pgKnownUpdatedAtMs = toEpochMs(row.updated_at);
+    pgKnownColumnSize = Number(row.col_size ?? -1);
+    pgStateCheckedAt = Date.now();
     return;
   }
 
@@ -235,10 +207,21 @@ function readLocalDb(): PortalDatabase | null {
   }
 }
 
+function fetchPostgresDbShared(): Promise<PortalDatabase> {
+  if (!pgLoadPromise) {
+    pgLoadPromise = loadPostgresDb()
+      .finally(() => {
+        pgLoadPromise = null;
+      });
+  }
+  return pgLoadPromise;
+}
+
 async function loadPostgresDb(): Promise<PortalDatabase> {
+  const startRevision = pgStateRevision;
   await ensurePgSchema();
   const { rows } = await withPgRetry(
-    () => sql`SELECT data FROM portal_state WHERE id = 1 LIMIT 1`
+    () => sql`SELECT data, updated_at, pg_column_size(data) AS col_size FROM portal_state WHERE id = 1 LIMIT 1`
   );
   let db: PortalDatabase;
   let shouldPersist = false;
@@ -246,10 +229,9 @@ async function loadPostgresDb(): Promise<PortalDatabase> {
   if (rows.length > 0 && rows[0]?.data) {
     const raw = rows[0].data;
     db = (typeof raw === 'string' ? JSON.parse(raw) : raw) as PortalDatabase;
-    const normalized = normalizeDb(db);
-    db = normalized.db;
-    shouldPersist = normalized.changed;
-    await cleanupRemovedMinuteFiles(normalized.removedFiles);
+    // Normalize in memory only. Persisting on every read amplifies writes and can
+    // overwrite concurrent writers on other serverless instances.
+    db = normalizeDb(db).db;
   } else {
     db = buildInitialDatabase() as any;
     ensureLoginTargetAccounts(db as any);
@@ -257,26 +239,81 @@ async function loadPostgresDb(): Promise<PortalDatabase> {
   }
 
   db = applyEnvOverrides(db);
+
+  // Never clobber a newer write that committed while this read was in flight.
+  if (pgStateRevision !== startRevision && cachedDb) {
+    return cachedDb;
+  }
+
+  pgStateRevision++;
   if (shouldPersist) {
-    try { await persistDb(db); } catch (e) { console.error('Initial DB persist failed', e); }
+    try {
+      await persistDb(db);
+    } catch (e) {
+      console.error('Initial DB persist failed', e);
+      pgStateCheckedAt = Date.now();
+    }
+  } else {
+    if (rows.length > 0 && rows[0]?.data) {
+      pgKnownUpdatedAtMs = toEpochMs(rows[0].updated_at);
+      pgKnownColumnSize = Number((rows[0] as any).col_size ?? -1);
+    }
+    pgStateCheckedAt = Date.now();
   }
   cachedDb = db;
   return db;
 }
 
-export async function ensureStoreReady(): Promise<PortalDatabase> {
+async function checkPostgresUpdatedAt(): Promise<boolean> {
+  await ensurePgSchema();
+  const { rows } = await withPgRetry(
+    () => sql`SELECT updated_at, pg_column_size(data) AS col_size FROM portal_state WHERE id = 1 LIMIT 1`
+  );
+  if (!rows.length) return false;
+  const updatedMs = toEpochMs(rows[0].updated_at);
+  const colSize = Number((rows[0] as any).col_size ?? -1);
+  const unchanged =
+    cachedDb !== null &&
+    updatedMs > 0 &&
+    updatedMs === pgKnownUpdatedAtMs &&
+    colSize === pgKnownColumnSize;
+  pgStateCheckedAt = Date.now();
+  return unchanged;
+}
+
+export async function ensureStoreReady(options?: { forceFresh?: boolean }): Promise<PortalDatabase> {
   if (!isPostgresStore() && process.env.VERCEL === '1') {
     throw new Error('POSTGRES_URL is required for Vercel deployments. Connect Neon Postgres to this project.');
   }
 
-  // On Vercel/serverless, multiple instances each keep their own module cache.
-  // Always read the authoritative Postgres state so a password set on one
-  // instance is immediately visible to login requests handled by another.
   if (isPostgresStore()) {
-    return loadPostgresDb();
+    if (options?.forceFresh) return fetchPostgresDbShared();
+    if (cachedDb && Date.now() - pgStateCheckedAt < PG_STATE_CACHE_TTL_MS) {
+      return cachedDb;
+    }
+    if (!pgCheckPromise) {
+      pgCheckPromise = (async () => {
+        if (!cachedDb) return fetchPostgresDbShared();
+        // Skip redundant checks when another concurrent request just refreshed.
+        if (Date.now() - pgStateCheckedAt < PG_STATE_CACHE_TTL_MS && cachedDb) {
+          return cachedDb;
+        }
+        try {
+          const unchanged = await checkPostgresUpdatedAt();
+          if (unchanged && cachedDb) return cachedDb;
+          return await fetchPostgresDbShared();
+        } catch (err) {
+          if (cachedDb) return cachedDb;
+          throw err;
+        }
+      })().finally(() => {
+        pgCheckPromise = null;
+      });
+    }
+    return pgCheckPromise;
   }
 
-  if (cachedDb) return cachedDb;
+  if (cachedDb && !options?.forceFresh) return cachedDb;
   if (!initPromise) {
     initPromise = (async () => {
       ensureDirectories();
@@ -287,7 +324,6 @@ export async function ensureStoreReady(): Promise<PortalDatabase> {
         const normalized = normalizeDb(local);
         db = normalized.db;
         shouldPersist = normalized.changed;
-        await cleanupRemovedMinuteFiles(normalized.removedFiles);
       } else {
         db = buildInitialDatabase() as any;
         ensureLoginTargetAccounts(db as any);
@@ -299,10 +335,15 @@ export async function ensureStoreReady(): Promise<PortalDatabase> {
       }
       cachedDb = db;
       return db;
-    })().catch((err) => {
-      initPromise = null;
-      throw err;
-    });
+    })()
+      .finally(() => {
+        // Allow explicit forceFresh reloads from disk on future cold reloads.
+        initPromise = null;
+      })
+      .catch((err) => {
+        initPromise = null;
+        throw err;
+      });
   }
   return initPromise;
 }
@@ -316,8 +357,16 @@ export function loadDatabase(): PortalDatabase {
 
 export async function mutateDatabase<T>(fn: (db: PortalDatabase) => T | Promise<T>): Promise<T> {
   const nextOp = writeQueue.then(async () => {
-    await ensureStoreReady();
-    const nextDb = structuredClone(cachedDb!);
+    // Always apply mutations against the latest persisted state (never a stale
+    // cache from another serverless instance) so POST updates preserve every
+    // previously committed record, minute and text field.
+    if (isPostgresStore()) {
+      await fetchPostgresDbShared();
+    } else {
+      await ensureStoreReady();
+    }
+    const baseDb = cachedDb!;
+    const nextDb = structuredClone(baseDb);
     const result = await fn(nextDb);
     await persistDb(nextDb);
     cachedDb = nextDb;
@@ -338,32 +387,58 @@ export function resolveSafeUploadPath(storedName: string): string | null {
   return resolved;
 }
 
-// File storage: Postgres blobs on Vercel, local disk during development
-export async function savePortalFile(meta: { id: string; originalName: string; storedName: string; mimeType: string; sizeBytes: number; uploadedById: string; uploadedAt: string; }, buffer: Buffer): Promise<void> {
+// File storage: Postgres blobs (public.portal_files) on Vercel, local disk during development.
+// Returns true when a NEW blob was written; false when an existing row with this id
+// already existed (ON CONFLICT DO NOTHING) — existing blobs are never overwritten.
+export async function savePortalFile(meta: { id: string; originalName: string; storedName: string; mimeType: string; sizeBytes: number; uploadedById: string; uploadedAt: string; }, buffer: Buffer): Promise<boolean> {
   if (!isPostgresStore()) {
     const target = resolveSafeUploadPath(meta.storedName);
     if (!target) throw new Error('Invalid upload path');
     ensureDirectories();
     await fs.promises.writeFile(target, buffer);
-    return;
+    return true;
   }
   await ensurePgSchema();
   const contentBase64 = buffer.toString('base64');
-  // Never overwrite an existing blob: an existing id means the file is already
-  // persisted in this storage resource, so keep the original bytes intact.
-  await withPgRetry(() => sql`
+  const result = await withPgRetry(() => sql`
     INSERT INTO portal_files (id, original_name, stored_name, mime_type, size_bytes, uploaded_by_id, uploaded_at, content_base64)
     VALUES (${meta.id}, ${meta.originalName}, ${meta.storedName}, ${meta.mimeType}, ${meta.sizeBytes}, ${meta.uploadedById}, ${meta.uploadedAt}, ${contentBase64})
     ON CONFLICT (id) DO NOTHING
+    RETURNING id
   `);
+  return Boolean(result.rows?.length);
+}
+
+// Lightweight metadata lookup straight from portal_files columns (never fetches
+// content_base64) — used as a fallback if a blob exists without a db.files entry.
+export async function getPortalFileStorageMeta(fileId: string): Promise<UploadedFileMeta | null> {
+  if (!isPostgresStore()) {
+    const db = await ensureStoreReady();
+    return (db.files || []).find((f) => f.id === fileId) ?? null;
+  }
+  await ensurePgSchema();
+  const { rows } = await withPgRetry(() => sql`
+    SELECT id, original_name, stored_name, mime_type, size_bytes, uploaded_by_id, uploaded_at
+    FROM portal_files WHERE id = ${fileId} LIMIT 1
+  `);
+  const row = rows[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    originalName: String(row.original_name || 'download'),
+    storedName: String(row.stored_name || ''),
+    mimeType: String(row.mime_type || 'application/octet-stream'),
+    sizeBytes: Number(row.size_bytes || 0),
+    uploadedById: String(row.uploaded_by_id || ''),
+    uploadedAt: String(row.uploaded_at || ''),
+  };
 }
 
 export async function getPortalFileBuffer(fileId: string): Promise<Buffer | null> {
-  await ensureStoreReady();
-  const meta = (cachedDb!.files ?? []).find((f: any) => f.id === fileId) as any;
-  if (!meta) return null;
-
   if (!isPostgresStore()) {
+    const db = await ensureStoreReady();
+    const meta = (db.files ?? []).find((f: any) => f.id === fileId) as any;
+    if (!meta) return null;
     const target = resolveSafeUploadPath(String(meta.storedName ?? ''));
     if (!target) return null;
     try {
@@ -373,12 +448,13 @@ export async function getPortalFileBuffer(fileId: string): Promise<Buffer | null
     }
   }
 
+  // Direct single-table lookup: avoids re-reading portal_state JSON on every fetch.
   await ensurePgSchema();
   const { rows } = await withPgRetry(
     () => sql`SELECT content_base64 FROM portal_files WHERE id = ${fileId} LIMIT 1`
   );
   const row = rows[0] as { content_base64?: string } | undefined;
-  if (!row?.content_base64) return null;
+  if (typeof row?.content_base64 !== 'string' || row.content_base64.length === 0) return null;
   return Buffer.from(row.content_base64, 'base64');
 }
 

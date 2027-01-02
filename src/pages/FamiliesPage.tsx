@@ -1194,6 +1194,7 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
           summaryAm={previewDoc.summaryAm}
           fileUrl={previewDoc.fileUrl}
           fileName={previewDoc.fileName}
+          fileMimeType={(familyMeetingMinutes || []).find((m: any) => m.id === previewDoc.id)?.fileMimeType}
           submittedBy={previewDoc.submittedBy}
           submittedDate={previewDoc.date}
           status={previewDoc.status}
@@ -1691,8 +1692,8 @@ export const FamiliesPage: React.FC<FamiliesPageProps> = ({ onOpenAuth }) => {
                 <textarea value={minuteComposition} onChange={(e)=>setMinuteComposition(e.target.value)} rows={2} className="w-full rounded-[var(--radius-control)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder={translateUi("አጭር ድምዳሜ ወይም የተወሰነ ነጥብ")} />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የተቃኘ ቃለ-ጉባኤ ፋይል (ምስል/PDF)")}</label>
-                <input type="file" onChange={(e)=>setMinuteFile(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-primary/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-primary" />
+                <label className="block text-xs font-semibold text-ink-light dark:text-ink-dark">{translateUi("የተቃኘ ቃለ-ጉባኤ ፋይል (PDF / Word / ምስል / ጽሑፍ)")}</label>
+                <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.txt,text/plain" onChange={(e)=>setMinuteFile(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-primary/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-primary" />
                 <p className="text-[10px] text-slate-500">{translateUi("ከተጫነ በኋላ በሰብሳቢ/ምክትል ሰብሳቢ ወይም በፖለቲካ ዘርፍ ሲገመገም ይቆለፋል እና አይተካም።")}</p>
               </div>
               <div className="flex justify-end gap-2 pt-1">

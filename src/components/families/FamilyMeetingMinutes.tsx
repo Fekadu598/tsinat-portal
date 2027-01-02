@@ -70,12 +70,13 @@ export const FamilyMeetingMinutes: React.FC<FamilyMeetingMinutesProps> = ({
     ({
       id: minute.id,
       docCode: `FAM-${familyId}-MIN-${minute.slot}`,
-      titleAm: `የቤተሰብ ውይይት ${minute.slot}`,
-      summaryAm:
-        minute.discussionTopic ||
-        minute.compositionNotes ||
-        minute.attendanceNotes ||
-        '',
+      titleAm: `የቤተሰብ ውይይት ${minute.slot}${minute.discussionTopic ? ` — ${minute.discussionTopic}` : ''}`,
+      summaryAm: [
+        minute.attendanceNotes ? `ተሳትፎ፦ ${minute.attendanceNotes}` : '',
+        minute.compositionNotes ? `ድምዳሜ/ማስታወሻ፦ ${minute.compositionNotes}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
       fileUrl: minute.fileUrl,
       fileName: minute.fileName,
       submittedBy: minute.uploadedByName,

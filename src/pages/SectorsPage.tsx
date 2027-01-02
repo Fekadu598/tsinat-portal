@@ -517,7 +517,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
     if (!file) return;
     setUploadingFile(true);
     try {
-      const uploaded = await uploadFileToServer(file);
+      const uploaded = await uploadFileToServer(file, { allowAnyType: true });
       setDocFileUrl(uploaded.url);
       setDocFileName(uploaded.fileName);
     } finally {
@@ -1195,7 +1195,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                   </span>
                   <input
                     type="file"
-                    accept="application/pdf,.pdf"
+                    accept="application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.jpg,.jpeg,.webp,.txt"
                     onChange={(e) => {
                       void handleDocFile(e.target.files?.[0]);
                       e.currentTarget.value = '';
@@ -2691,7 +2691,7 @@ export const SectorsPage: React.FC<SectorsPageProps> = ({ onOpenAuth }) => {
                 </span>
                 <input
                   type="file"
-                  accept="application/pdf,.pdf"
+                  accept="application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.jpg,.jpeg,.webp,.txt"
                   onChange={(e) => {
                     void handleDocFile(e.target.files?.[0]);
                   }}

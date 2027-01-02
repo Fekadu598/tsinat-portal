@@ -104,11 +104,15 @@ export function corsMiddleware(
     res.setHeader('Vary', 'Origin');
     res.setHeader(
       'Access-Control-Allow-Methods',
-      'GET,POST,PUT,PATCH,DELETE,OPTIONS'
+      'GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD'
     );
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type,Authorization,X-Requested-With'
+      'Content-Type,Authorization,X-Requested-With,X-Upload-File-Name,X-Upload-Mime-Type,Range'
+    );
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'Content-Disposition,Content-Length,Content-Range,Accept-Ranges,ETag'
     );
   }
 

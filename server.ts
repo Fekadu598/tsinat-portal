@@ -26,12 +26,59 @@ app.disable('x-powered-by');
 app.set('trust proxy', process.env.VERCEL === '1' ? 1 : false);
 app.use(securityHeadersMiddleware);
 app.use(corsMiddleware);
-app.use(compression({ threshold: 512 }));
-app.use('/api/files', express.raw({ type: 'application/octet-stream', limit: '100mb' }));
+// Never compress or transform binary file responses: byte-range requests, PDF
+// viewers and byte-identical downloads require exact Content-Length / raw bytes.
+app.use(
+  compression({
+    threshold: 512,
+    filter: (req, res) =>
+      !req.path.startsWith('/api/files') && compression.filter(req, res),
+  })
+);
+
+const RAW_FILE_UPLOAD_MIMES = new Set([
+  'application/octet-stream',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/zip',
+  'text/plain',
+  'text/csv',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+]);
+
+app.use(
+  '/api/files',
+  express.raw({
+    type: (req) => {
+      const ct = String(req.headers['content-type'] || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      return RAW_FILE_UPLOAD_MIMES.has(ct);
+    },
+    limit: '100mb',
+  })
+);
 app.use(express.json({ limit: '15mb' }));
 
 // Malformed JSON should return a structured API error, not Express's HTML page.
 app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (
+    err &&
+    typeof err === 'object' &&
+    (err as any).type === 'entity.too.large' &&
+    req.path.startsWith('/api/files')
+  ) {
+    res.status(400).json({ error: 'File must be between 1 byte and 10 MB.' });
+    return;
+  }
   if (
     err instanceof SyntaxError &&
     'body' in (err as object) &&

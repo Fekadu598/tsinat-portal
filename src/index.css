@@ -39,7 +39,7 @@
 
 @layer base {
   :root {
-    --font-display: 'Noto Sans Ethiopic', 'Outfit', system-ui, sans-serif;
+    --font-display: 'Noto Sans Ethiopic', 'Outfit', 'Abyssinica SIL', 'Nyala', system-ui, sans-serif;
     --font-sans: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', 'Abyssinica SIL', 'Nyala', system-ui, -apple-system, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 

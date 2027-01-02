@@ -308,78 +308,154 @@ export function apiFetch<T>(
   return promise;
 }
 
+// In-memory Blob cache for immutable /api/files/:id payloads. Unlike blob URLs,
+// Blob objects never need revocation and are safe to share across concurrent
+// viewers. Scoped to the current auth token so users never share private files.
+const BLOB_CACHE_LIMIT = 20;
+const BLOB_CACHE_TTL_MS = 5 * 60 * 1000;
+const fileBlobCache = new Map<string, { blob: Blob; at: number }>();
+const inflightFileBlobs = new Map<string, Promise<Blob>>();
+
+export function fetchAuthorizedFileBlob(fileUrl: string): Promise<Blob> {
+  if (!fileUrl.startsWith('/api/files/')) {
+    // data:, blob:, or public https: URL — no Authorization header needed/allowed.
+    return fetchWithTimeout(fileUrl, { credentials: 'omit' }, FILE_TIMEOUT_MS).then(
+      async (res) => {
+        if (!res.ok) throw new ApiError('ፋይሉን ማውረድ አልተቻለም።', res.status);
+        return res.blob();
+      }
+    );
+  }
+
+  const key = `${authToken || ''}|${fileUrl}`;
+  const cached = fileBlobCache.get(key);
+  if (cached && Date.now() - cached.at < BLOB_CACHE_TTL_MS) {
+    return Promise.resolve(cached.blob);
+  }
+  if (inflightFileBlobs.has(key)) {
+    return inflightFileBlobs.get(key)!;
+  }
+
+  const run = (async (): Promise<Blob> => {
+    const headers = new Headers();
+    if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
+
+    let res: Response | null = null;
+    const bases = API_BASE ? [API_BASE, ''] : [''];
+    for (let baseIndex = 0; baseIndex < bases.length; baseIndex++) {
+      const base = bases[baseIndex];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const startedAt = Date.now();
+        try {
+          const candidate = await fetchWithTimeout(
+            `${base}${fileUrl}`,
+            {
+              headers,
+              credentials: 'include',
+              // Bearer-authenticated requests are private and ETag-revalidated by
+              // the browser HTTP cache; do not force a full network refetch.
+              cache: 'default',
+            },
+            FILE_TIMEOUT_MS
+          );
+          if (candidate.ok || !base || candidate.status < 500) {
+            res = candidate;
+            break;
+          }
+          if (attempt === 0) await wait(200);
+        } catch (err) {
+          if (!base || attempt === 1 || Date.now() - startedAt >= FAST_RETRY_WINDOW_MS) {
+            if (baseIndex + 1 < bases.length) break;
+            throw new ApiError('ፋይሉን ማውረድ አልተቻለም።', undefined, 'NETWORK_ERROR');
+          }
+        }
+      }
+      if (res) break;
+    }
+    if (!res || !res.ok) {
+      throw new ApiError('ፋይሉን ማውረድ አልተቻለም።', res?.status);
+    }
+    const rawBlob = await res.blob();
+    const mime = (res.headers.get('content-type') || rawBlob.type || '').split(';')[0].trim();
+    const blob = rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime });
+
+    fileBlobCache.set(key, { blob, at: Date.now() });
+    while (fileBlobCache.size > BLOB_CACHE_LIMIT) {
+      const oldestKey = fileBlobCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      fileBlobCache.delete(oldestKey);
+    }
+    return blob;
+  })();
+
+  inflightFileBlobs.set(key, run);
+  void run.finally(() => {
+    if (inflightFileBlobs.get(key) === run) inflightFileBlobs.delete(key);
+  }).catch(() => undefined);
+  return run;
+}
+
+/**
+ * Returns a fresh object URL owned by the caller (caller must revoke it).
+ * Reuses the deduped in-memory Blob so repeated previews never re-download.
+ */
 export async function fetchAuthorizedFileBlobUrl(fileUrl: string): Promise<string> {
   if (!fileUrl.startsWith('/api/files/')) {
     return fileUrl;
   }
-  const headers = new Headers();
-  if (authToken) {
-    headers.set('Authorization', `Bearer ${authToken}`);
-  }
-  let res: Response | null = null;
-  const bases = API_BASE ? [API_BASE, ''] : [''];
-  for (let baseIndex = 0; baseIndex < bases.length; baseIndex++) {
-    const base = bases[baseIndex];
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const startedAt = Date.now();
-      try {
-        const candidate = await fetchWithTimeout(
-          `${base}${fileUrl}`,
-          { headers, credentials: 'include', cache: 'no-store' },
-          FILE_TIMEOUT_MS
-        );
-        if (candidate.ok || !base || candidate.status < 500) {
-          res = candidate;
-          break;
-        }
-        if (attempt === 0) await wait(200);
-      } catch (err) {
-        if (!base || attempt === 1 || Date.now() - startedAt >= FAST_RETRY_WINDOW_MS) {
-          if (baseIndex + 1 < bases.length) break;
-          throw err;
-        }
-      }
-    }
-    if (res) break;
-  }
-  if (!res || !res.ok) {
-    throw new ApiError('ፋይሉን ማውረድ አልተቻለም።', res?.status);
-  }
-  const blob = await res.blob();
+  const blob = await fetchAuthorizedFileBlob(fileUrl);
   return URL.createObjectURL(blob);
 }
 
+function appendDownloadFlag(url: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}download=1`;
+}
+
 /**
- * Mobile-safe document download. Prefer a direct authorized URL (supports
- * byte ranges and the device's native PDF viewer) instead of forcing a full
- * blob download, which iOS Safari frequently blocks or renders blank.
+ * Mobile-safe document download. Uses a direct authorized URL with download=1
+ * (server responds Content-Disposition: attachment, supports byte ranges and
+ * streams straight to the device's Downloads app without buffering in memory).
  */
 export async function downloadAuthorizedFile(
   fileUrl: string,
   fileName: string
 ): Promise<boolean> {
-  const directUrl = buildAuthorizedFileUrl(fileUrl);
-  let crossOrigin = false;
-  try {
-    crossOrigin = new URL(directUrl, window.location.href).origin !== window.location.origin;
-  } catch {
-    crossOrigin = false;
-  }
+  if (!fileUrl || !fileUrl.trim()) return false;
+  const trimmed = fileUrl.trim();
 
-  if (fileUrl.startsWith('/api/files/') && crossOrigin) {
+  if (trimmed.startsWith('/api/files/')) {
+    const directUrl = appendDownloadFlag(buildAuthorizedFileUrl(trimmed));
+    let crossOrigin = false;
     try {
-      const blobUrl = await fetchAuthorizedFileBlobUrl(fileUrl);
+      crossOrigin = new URL(directUrl, window.location.href).origin !== window.location.origin;
+    } catch {
+      crossOrigin = false;
+    }
+
+    if (!crossOrigin) {
+      triggerFileDownload(directUrl, fileName);
+      return true;
+    }
+
+    try {
+      const blob = await fetchAuthorizedFileBlob(trimmed);
+      const blobUrl = URL.createObjectURL(blob);
       triggerFileDownload(blobUrl, fileName);
-      setTimeout(() => {
-        if (blobUrl.startsWith('blob:')) URL.revokeObjectURL(blobUrl);
-      }, 2000);
+      // Allow slow mobile download managers plenty of time before revoking.
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
       return true;
     } catch {
-      return false;
+      triggerFileDownload(directUrl, fileName);
+      return true;
     }
   }
 
-  triggerFileDownload(directUrl, fileName);
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+    triggerFileDownload(trimmed, fileName);
+    return true;
+  }
+
+  triggerFileDownload(buildAuthorizedFileUrl(trimmed), fileName);
   return true;
 }
 

@@ -205,7 +205,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
         `ወ12/ጽሕ/${String(documents.length + 1).padStart(3, '0')}/2018`;
       let resolvedUrl = '';
       if (selectedFile) {
-        const uploaded = await uploadFileToServer(selectedFile);
+        const uploaded = await uploadFileToServer(selectedFile, { allowAnyType: true });
         resolvedUrl = uploaded.url;
       } else {
         resolvedUrl = createSamplePdfDataUri(
@@ -869,7 +869,7 @@ export const MainHibretPage: React.FC<MainHibretPageProps> = ({
                   <span>{fileName || 'PDF ወይም ሰነድ ምረጥ'}</span>
                   <input
                     type="file"
-                    accept="application/pdf,.pdf"
+                    accept="application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.jpg,.jpeg,.webp,.txt"
                     onChange={(e) => {
                       const f = e.target.files?.[0] || null;
                       setSelectedFile(f);

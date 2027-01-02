@@ -19,7 +19,7 @@ import {
   sanitizeAccount,
   verifyPassword,
 } from '../security.ts';
-import { deletePortalFile, ensureStoreReady, getPortalFileBuffer, mutateDatabase } from '../store.ts';
+import { ensureStoreReady, getPortalFileBuffer, getPortalFileStorageMeta, mutateDatabase } from '../store.ts';
 import type {
   CallAnnouncement,
   CommitteeMemberEntry,
@@ -690,13 +690,7 @@ portalRoutes.delete(
       res.status(404).json({ error: 'መለያው አልተገኘም።' });
       return;
     }
-    await Promise.all(
-      result.deletedFileIds.map((id, idx) =>
-        deletePortalFile(id, result.deletedFileStoredNames[idx]).catch((err) =>
-          console.warn('[portal] failed to delete account avatar blob', err)
-        )
-      )
-    );
+    // Stored blobs in portal_files are retained (never deleted) for audit safety.
     res.json({ ok: true });
   }
 );
@@ -975,8 +969,18 @@ portalRoutes.post(
       : undefined;
     const docsDb = await ensureStoreReady();
     if (!canReferencePortalFile(docsDb, fileUrl, acc)) {
-      res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
-      return;
+      // Cross-instance fallback: a file uploaded moments ago on another serverless
+      // instance is already in portal_files even if this instance's 2.5s state
+      // snapshot has not refreshed yet. Verify ownership straight from storage.
+      let allowedByStorage = false;
+      if (fileUrl && fileUrl.startsWith('/api/files/') && !isSupervisorRole(acc)) {
+        const storageMeta = await getPortalFileStorageMeta(fileUrl.slice('/api/files/'.length));
+        allowedByStorage = Boolean(storageMeta && storageMeta.uploadedById === acc.id);
+      }
+      if (!allowedByStorage) {
+        res.status(403).json({ error: 'የሌላ አባል የግል ፋይልን መጠቀም አይችሉም።' });
+        return;
+      }
     }
     const doc = await mutateDatabase((db) => {
       const generatedCode =
@@ -1080,43 +1084,16 @@ portalRoutes.delete(
       if (!allowed) {
         return { ok: false as const, status: 403, error: 'ይህን ሰነድ የማሰር ፈቃድ የለዎትም።' };
       }
+      // Remove only the document record. Uploaded file bytes in portal_files and
+      // their db.files metadata are intentionally preserved (never deleted) so
+      // shared/linked files and stored data remain intact across POST/DELETE.
       db.documents.splice(idx, 1);
-
-      // Best-effort cleanup for a locally uploaded file when no other record references it.
-      const fileUrl = typeof target.fileUrl === 'string' ? target.fileUrl : '';
-      const fileId = fileUrl.startsWith('/api/files/') ? fileUrl.split('/').pop() || '' : '';
-      const deletedFileStoredNames: string[] = [];
-      const deletedFileIds: string[] = [];
-      if (fileId) {
-        const stillReferenced =
-          db.documents.some((d) => d.fileUrl === fileUrl) ||
-          db.newsPosts.some((p) => p.imageUrl === fileUrl) ||
-          (db.familyMeetingMinutes || []).some((m) => m.fileUrl === fileUrl) ||
-          (db.experienceMedia || []).some((m) => m.url === fileUrl) ||
-          db.accounts.some((a) => a.avatarUrl === fileUrl);
-        if (!stillReferenced) {
-          const fileIdx = (db.files || []).findIndex((f) => f.id === fileId);
-          if (fileIdx !== -1) {
-            const [meta] = db.files.splice(fileIdx, 1);
-            deletedFileStoredNames.push(meta.storedName);
-            deletedFileIds.push(fileId);
-          }
-        }
-      }
-
-      return { ok: true as const, deletedFileStoredNames, deletedFileIds };
+      return { ok: true as const };
     });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    await Promise.all(
-      result.deletedFileIds.map((id, idx) =>
-        deletePortalFile(id, result.deletedFileStoredNames[idx]).catch((err) =>
-          console.warn('[portal] failed to delete document blob', err)
-        )
-      )
-    );
     res.json({ ok: true });
   }
 );
@@ -1804,7 +1781,10 @@ portalRoutes.post(
     }
 
     const db = await ensureStoreReady();
-    const fileMeta = (db.files || []).find((f) => f.id === fileId);
+    let fileMeta = (db.files || []).find((f) => f.id === fileId);
+    if (!fileMeta) {
+      fileMeta = (await getPortalFileStorageMeta(fileId)) ?? undefined;
+    }
     if (!fileMeta) {
       res.status(400).json({ error: 'የተጫነው ፋይል አልተገኘም።' });
       return;
@@ -1886,9 +1866,13 @@ portalRoutes.post(
         if (!db2.familyMeetingMinutes) db2.familyMeetingMinutes = [];
         const dup = db2.familyMeetingMinutes.find((m) => m.familyId === familyId && m.slot === slot);
         if (dup) throw new Error('DUPLICATE_SLOT');
-        // Re-validate file exists at commit time
+        // Re-validate file exists at commit time (self-heal db.files from storage row).
         const f = (db2.files || []).find((x) => x.id === fileId);
-        if (!f) throw new Error('FILE_MISSING');
+        if (!f) {
+          if (!fileMeta) throw new Error('FILE_MISSING');
+          if (!Array.isArray(db2.files)) db2.files = [];
+          db2.files.push(fileMeta);
+        }
         db2.familyMeetingMinutes.push(record as any);
       });
       res.status(201).json({ record });
@@ -1974,7 +1958,6 @@ portalRoutes.delete(
       return;
     }
     try {
-      let deletedFileUrl = '';
       await mutateDatabase((db) => {
         if (!db.familyMeetingMinutes) db.familyMeetingMinutes = [];
         const idx = db.familyMeetingMinutes.findIndex((m) => m.id === id && m.familyId === familyId);
@@ -1982,30 +1965,10 @@ portalRoutes.delete(
         const rec = db.familyMeetingMinutes[idx];
         // Allow deletion only if the minute is NOT secured/locked
         if (rec.isSecured || rec.status === 'secured') throw new Error('ተቆልፎ ወደ ዘርፍ የገባ ቃለ-ጉባኤ መሰረዝ አይቻልም።');
-        deletedFileUrl = rec.fileUrl || '';
         db.familyMeetingMinutes.splice(idx, 1);
       });
 
-      // best-effort cleanup of the uploaded file blob if no other record references it
-      if (deletedFileUrl && deletedFileUrl.startsWith('/api/files/')) {
-        const fileId = deletedFileUrl.replace('/api/files/', '').trim();
-        try {
-          const latest = await ensureStoreReady();
-          const stillUsed =
-            latest.documents.some((d) => d.fileUrl === deletedFileUrl) ||
-            latest.newsPosts.some((p) => p.imageUrl === deletedFileUrl) ||
-            (latest.familyMeetingMinutes || []).some((m) => m.fileUrl === deletedFileUrl) ||
-            latest.experienceMedia.some((m) => m.url === deletedFileUrl) ||
-            latest.accounts.some((a) => a.avatarUrl === deletedFileUrl);
-          if (!stillUsed && fileId) {
-            const meta = latest.files.find((f) => f.id === fileId);
-            await deletePortalFile(fileId, meta?.storedName);
-            await mutateDatabase((db) => { db.files = db.files.filter((f) => f.id !== fileId); });
-          }
-        } catch (e) {
-          console.warn('[portal] minute file cleanup failed', e);
-        }
-      }
+      // Underlying uploaded blob and db.files metadata are never deleted.
 
       res.json({ ok: true });
     } catch (err: any) {

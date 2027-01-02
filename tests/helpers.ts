@@ -26,14 +26,18 @@ export const TMP_ROOT = fs.mkdtempSync(
   path.join(os.tmpdir(), 'tsinat-security-tests-')
 );
 
+process.env.TSINAT_SKIP_ENV_FILE = '1';
+process.env.NODE_ENV = 'test';
 process.env.DATA_DIR = path.join(TMP_ROOT, 'data');
 process.env.UPLOADS_DIR = path.join(TMP_ROOT, 'data', 'uploads');
 process.env.SESSION_SECRET = TEST_SESSION_SECRET;
 process.env.ALLOWED_ORIGINS = 'https://allowed.example';
 delete process.env.VERCEL;
-delete process.env.POSTGRES_URL;
-delete process.env.POSTGRES_URL_NON_POOLING;
-delete process.env.DATABASE_URL;
+// Set to empty string (defined, falsy) rather than delete so no env loader can
+// re-populate production Postgres credentials from .env during tests.
+process.env.POSTGRES_URL = '';
+process.env.POSTGRES_URL_NON_POOLING = '';
+process.env.DATABASE_URL = '';
 Object.assign(process.env, TEST_PASSCODES);
 
 export interface TestResponse {

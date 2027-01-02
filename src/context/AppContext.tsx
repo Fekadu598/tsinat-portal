@@ -745,6 +745,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       const request = new XMLHttpRequest();
       request.open('POST', options?.allowAnyType ? '/api/files?familyUpload=1' : '/api/files');
       request.withCredentials = true;
+      request.timeout = 120000;
       const token = getAuthToken();
       if (token) request.setRequestHeader('Authorization', `Bearer ${token}`);
       request.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -753,10 +754,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       request.onload = () => {
         let payload: any = {};
         try { payload = JSON.parse(request.responseText || '{}'); } catch { /* handled below */ }
-        if (request.status >= 200 && request.status < 300) resolve(payload);
-        else reject(new Error(payload.error || `Upload failed (${request.status}).`));
+        if (request.status >= 200 && request.status < 300) {
+          clearApiReadCache();
+          resolve(payload);
+        } else {
+          reject(new Error(payload.error || `Upload failed (${request.status}).`));
+        }
       };
       request.onerror = () => reject(new Error('Upload connection failed.'));
+      request.ontimeout = () => reject(new Error('Upload timed out. Please try again.'));
+      request.onabort = () => reject(new Error('Upload cancelled.'));
       request.send(file);
     });
     return { url: res.url, fileName: res.fileName, mimeType: res.mimeType, sizeBytes: res.sizeBytes, sha256: res.sha256 };
@@ -820,12 +827,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const addDocument: AppContextValue['addDocument'] = async (doc) => {
-    await apiFetch('/api/documents', {
+    const res = await apiFetch<{ document?: HibretDocument }>('/api/documents', {
       method: 'POST',
       body: JSON.stringify(doc),
     });
+    // Show the created record immediately from the POST response; background
+    // workspace refresh reconciles any server-side fields without blocking UI.
+    if (res.document) {
+      const created = res.document;
+      setDocuments((prev) =>
+        prev.some((d) => d.id === created.id)
+          ? prev.map((d) => (d.id === created.id ? created : d))
+          : [created, ...prev]
+      );
+    }
     clearApiReadCache();
-    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
+    await Promise.allSettled([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const approveDocument = async (docId: string) => {
@@ -849,8 +866,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     await apiFetch(`/api/documents/${encodeURIComponent(docId)}`, {
       method: 'DELETE',
     });
+    setDocuments((prev) => prev.filter((d) => d.id !== docId));
     clearApiReadCache();
-    await Promise.all([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
+    await Promise.allSettled([refreshWorkspace({ fresh: true }), refreshPublicAndDirectory({ fresh: true })]);
   };
 
   const addSectorTask: AppContextValue['addSectorTask'] = async (task) => {
@@ -875,12 +893,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const addCommitteeNote: AppContextValue['addCommitteeNote'] = async (input) => {
-    await apiFetch('/api/committee-notes', {
+    const res = await apiFetch<{ note?: NewsCommitteeNote }>('/api/committee-notes', {
       method: 'POST',
       body: JSON.stringify(input),
     });
+    if (res.note) {
+      const created = res.note;
+      setCommitteeNotes((prev) =>
+        prev.some((n) => n.id === created.id)
+          ? prev.map((n) => (n.id === created.id ? created : n))
+          : [created, ...prev]
+      );
+    }
     clearApiReadCache();
-    await refreshWorkspace({ fresh: true });
+    await Promise.allSettled([refreshWorkspace({ fresh: true })]);
   };
 
   const updateCommitteeNoteStatus: AppContextValue['updateCommitteeNoteStatus'] =
@@ -942,7 +968,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const uploadFamilyMeetingMinute: AppContextValue['uploadFamilyMeetingMinute'] = async (input) => {
     const uploaded = await uploadFileToServer(input.file, { allowAnyType: true });
-    await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${input.familyId}/meeting-minutes`, {
+    const res = await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${input.familyId}/meeting-minutes`, {
       method: 'POST',
       body: JSON.stringify({
         slot: input.slot,
@@ -954,28 +980,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         fileName: uploaded.fileName,
         fileMimeType: uploaded.mimeType,
         fileSizeBytes: uploaded.sizeBytes,
-        sha256: (uploaded as any).sha256,
+        sha256: uploaded.sha256,
       }),
     });
+    if (res.record) {
+      const created = res.record;
+      setFamilyMeetingMinutes((prev) =>
+        prev.some((m) => m.id === created.id)
+          ? prev.map((m) => (m.id === created.id ? created : m))
+          : [...prev, created]
+      );
+    }
     clearApiReadCache();
-    await refreshWorkspace({ fresh: true });
+    await Promise.allSettled([refreshWorkspace({ fresh: true })]);
   };
 
   const reviewFamilyMeetingMinute: AppContextValue['reviewFamilyMeetingMinute'] = async (familyId, id) => {
-    await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${familyId}/meeting-minutes/${id}/review`, {
+    const res = await apiFetch<{ record: FamilyMeetingMinute }>(`/api/families/${familyId}/meeting-minutes/${id}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ secure: true }),
     });
+    if (res.record) {
+      const updated = res.record;
+      setFamilyMeetingMinutes((prev) =>
+        prev.some((m) => m.id === updated.id)
+          ? prev.map((m) => (m.id === updated.id ? updated : m))
+          : prev
+      );
+    }
     clearApiReadCache();
-    await refreshWorkspace({ fresh: true });
+    await Promise.allSettled([refreshWorkspace({ fresh: true })]);
   };
 
   const deleteFamilyMeetingMinute: AppContextValue['deleteFamilyMeetingMinute'] = async (familyId, id) => {
     await apiFetch(`/api/families/${familyId}/meeting-minutes/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
+    setFamilyMeetingMinutes((prev) => prev.filter((m) => m.id !== id));
     clearApiReadCache();
-    await refreshWorkspace({ fresh: true });
+    await Promise.allSettled([refreshWorkspace({ fresh: true })]);
   };
 
   const deleteFamilyActivity = async (activityId: string) => {
